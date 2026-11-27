@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>GORU</title>
+<meta name="theme-color" content="#07080a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GORU">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+:root{color-scheme:dark;--bg:#07080a;--fg:#e8e2dc;--red:#c4161d;--red2:#8a0f16;--ink:#0d0e12;--line:#2a2024;--muted:#9a8f8a;--good:#49c17a;--gold:#e8c23a}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:'Georgia','Times New Roman',serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{display:block}
+.mono{font-family:ui-monospace,'SF Mono',Menlo,monospace}
+/* ---- start screen ---- */
+#ui{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:max(24px,env(safe-area-inset-top)) 22px max(24px,env(safe-area-inset-bottom));z-index:6;overflow:auto;
+background:radial-gradient(130% 90% at 50% -10%,#1a0608 0%,#0a0708 45%,#050506 100%)}
+#ui::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;background:radial-gradient(60% 50% at 50% 42%,rgba(196,22,29,.14),transparent 70%)}
+.brand{display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
+h1{margin:0;font-size:clamp(66px,17vw,150px);font-weight:900;font-style:italic;color:#fff;line-height:.82;letter-spacing:-.05em;text-shadow:0 2px 0 #000,0 0 40px rgba(196,22,29,.55)}
+h1 .drip{color:var(--red)}
+.tag{letter-spacing:.42em;text-transform:uppercase;font-size:12px;color:var(--red);font-family:ui-monospace,monospace;padding-left:.42em}
+.card{width:min(560px,94vw);background:linear-gradient(180deg,rgba(22,16,18,.92),rgba(12,10,12,.92));border:1px solid var(--line);border-radius:14px;padding:16px 18px;text-align:left;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.card h2{margin:0 0 8px;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);font-family:ui-monospace,monospace}
+.row{display:flex;gap:10px;align-items:flex-start;margin:7px 0;font-size:14.5px;line-height:1.45}
+.row b{color:var(--fg)} .row .k{flex:none;color:var(--red);font-weight:700;font-family:ui-monospace,monospace;min-width:74px}
+.stats{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.stat{background:rgba(16,14,18,.8);border:1px solid var(--line);border-radius:10px;padding:8px 14px;min-width:82px}
+.stat .n{font-size:24px;font-weight:900;color:#fff;font-style:italic} .stat .l{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-family:ui-monospace,monospace}
+.btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+button{font-family:inherit;font-weight:800;font-size:16px;letter-spacing:.02em;padding:15px 30px;border:0;border-radius:10px;background:#181416;color:var(--fg);cursor:pointer;border:1px solid var(--line);transition:transform .08s,background .15s}
+button:active{transform:translateY(1px)}
+button.primary{background:linear-gradient(180deg,var(--red),var(--red2));color:#fff;border-color:#000}
+button.primary:hover{filter:brightness(1.08)} button:disabled{opacity:.35;cursor:default}
+#vr{display:none}
+.hint{font-size:12.5px;color:var(--muted);max-width:560px;line-height:1.5}
+#load{font-size:12px;letter-spacing:.06em;color:var(--muted);font-family:ui-monospace,monospace}
+#install{display:none}
+/* ---- in-game HUD (desktop/flat) ---- */
+#hud{position:fixed;left:14px;top:calc(12px + env(safe-area-inset-top,0px));z-index:3;display:none;gap:8px;align-items:center;pointer-events:none}
+#hud .pill{background:rgba(10,9,11,.72);border:1px solid var(--line);border-radius:999px;padding:7px 13px;display:flex;gap:8px;align-items:center;font-size:13px;font-weight:700;backdrop-filter:blur(6px)}
+#hud .coin{color:var(--gold)} #hud .timer{color:#fff;font-family:ui-monospace,monospace} #hud .role{color:var(--red);text-transform:uppercase;letter-spacing:.12em;font-size:11px;font-family:ui-monospace,monospace}
+#hud .dot{width:6px;height:6px;border-radius:50%;background:var(--red)}
+#xh{position:fixed;left:50%;top:50%;width:7px;height:7px;margin:-3.5px;border-radius:50%;border:1.5px solid rgba(255,255,255,.7);box-shadow:0 0 6px rgba(0,0,0,.6);pointer-events:none;display:none;z-index:3}
+#flash{position:fixed;inset:0;background:#8a0000;opacity:0;transition:opacity .6s;pointer-events:none;z-index:4}
+#banner{position:fixed;left:0;right:0;top:34%;text-align:center;z-index:4;pointer-events:none;opacity:0;transition:opacity .25s;font-style:italic;font-weight:900;font-size:clamp(34px,8vw,72px);letter-spacing:-.02em;text-shadow:0 3px 0 #000,0 0 30px rgba(0,0,0,.6)}
+</style></head><body>
+<div id="hud"><div class="pill"><span class="dot"></span><span class="role" id="hRole">GORU</span></div><div class="pill"><span class="timer" id="hTime">0:00</span></div><div class="pill"><span class="coin">◈</span><span id="hCoin">0</span></div><div class="pill"><span id="hKills">0</span> tagged</div></div>
+<div id="xh"></div><div id="flash"></div><div id="banner"></div>
+<div id="ui">
+<div class="brand"><h1>GOR<span class="drip">U</span></h1><div class="tag">run · hide · tag</div></div>
+<div class="stats" id="statRow"></div>
+<div class="card"><h2>How to play</h2>
+<div class="row"><span class="k">Lobby</span><span>Vote a <b>map</b> and <b>mode</b> on the board, buy a monster, then the round starts. 60% of rounds you're GORU; otherwise you're prey and must survive.</span></div>
+<div class="row"><span class="k">VR move</span><span>Long GORU arms — plant your hands and pull to climb and run, push off walls to launch. Just like Gorilla Tag.</span></div>
+<div class="row"><span class="k">VR tag</span><span>Reach a survivor and press grip to tag them.</span></div>
+<div class="row"><span class="k">Desktop</span><span>WASD + mouse, Space to jump. Click the board to vote/buy. Click near a survivor to tag them.</span></div>
+</div>
+<div id="load">Loading…</div>
+<div class="btns"><button id="go" class="primary" disabled>Play</button><button id="vr" disabled>Enter VR</button><button id="install">Install app</button></div>
+<div class="hint" id="hint"></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T=THREE,$=i=>document.getElementById(i),R=(a,b)=>a+Math.random()*(b-a),V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),PI=Math.PI;
+const ren=new T.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setSize(innerWidth,innerHeight);ren.outputEncoding=T.sRGBEncoding;ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.15;document.body.prepend(ren.domElement);
+ren.xr.enabled=true;ren.xr.setReferenceSpaceType('local-floor');
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(72,innerWidth/innerHeight,.03,70),rig=new T.Group();
+scene.fog=new T.FogExp2(0x07080a,.04);scene.background=new T.Color(0x07080a);const xr0=new T.Group();rig.add(xr0);xr0.add(cam);scene.add(rig);cam.position.y=1.6;
+const tmp=V(),wp=V(),wp2=V(),hp=V(),dv=V(),t2=V(),t3=V(),t4=V(),bs=V(),rt=V(),ka=V(),kc=V(),mx=new T.Matrix4(),qi=new T.Quaternion(),qd=new T.Quaternion(),QI=new T.Quaternion(),sv=V(),eu=new T.Euler(),col=new T.Color(),UP=V(0,1,0),ZZ=V(0,0,1);
+const LX=100,REACH=1.3,PRAD=.12,EYE_DROP=.55,HAND_R=.06,MAX_FLING=8; // VR: eye lowered 0.55m (gorilla height) so arms hanging at your sides touch the floor
+let myKills=0;
+let cash=100,owned={saw:false},sel='ripper',kills=0,phase='lobby',pt=20,mapI=0,modeI=0,role='monster',caught=0,started=false,lastS=-1,msg='',act=[];
+let mapTris=null,mapNav=null,mapCx=0,mapCz=0,mapHX=15,mapHZ=15;
+const ca=V(),cb=V(),cc=V(),cab=V(),cac=V(),cap=V(),cbp=V(),ccp=V(),cq=V(),cq2=V(),tmp2=V(),a1=V(),a2=V(),a3=V(),a4=V();
+const LIB={ready:false,monkey:null,ripper:null,sawman:null,arms:null,bonePieces:null,maps:null};
+const SAVE={cash:100,saw:false,kills:0,rounds:0,wins:0,deaths:0,best:0};
+try{const s=JSON.parse(localStorage.getItem('goru')||'null');if(s&&typeof s=='object')Object.assign(SAVE,s)}catch(e){}
+cash=typeof SAVE.cash=='number'?SAVE.cash:100;owned.saw=!!SAVE.saw;
+const save=()=>{try{SAVE.cash=cash;SAVE.saw=owned.saw;localStorage.setItem('goru',JSON.stringify(SAVE))}catch(e){}};
+const SAW_COST=1500;
+// ---------- textures / helpers ----------
+function tex(w,h,fn,rep){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.encoding=T.sRGBEncoding;if(rep)t.repeat.set(rep[0],rep[1]);return t}
+const noise=(g,w,h,n)=>{for(let i=0;i<n;i++){g.fillStyle=Math.random()<.5?'rgba(255,255,255,.06)':'rgba(0,0,0,.1)';g.fillRect(R(0,w),R(0,h),R(1,4),R(1,4))}};
+const std=(t,o)=>new T.MeshStandardMaterial(Object.assign({map:t,bumpMap:t,bumpScale:1.2,roughness:.85},o));
+const sph=(r,m,x=0,y=0,z=0,sx=1,sy=1,sz=1)=>{const o=new T.Mesh(new T.SphereGeometry(r,14,10),m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);return o};
+const floorT=tex(256,256,(g,w,h)=>{g.fillStyle='#808285';g.fillRect(0,0,w,h);noise(g,w,h,3500);g.strokeStyle='rgba(0,0,0,.55)';g.lineWidth=3;g.strokeRect(0,0,w,h)},[17,17]);
+const wallT=tex(256,256,(g,w,h)=>{g.fillStyle='#55595f';g.fillRect(0,0,w,h);noise(g,w,h,3500);g.fillStyle='#d9a512';g.fillRect(0,h*.78,w,h*.22);g.fillStyle='#111';for(let x=-h;x<w+h;x+=64){g.beginPath();g.moveTo(x,h);g.lineTo(x+32,h);g.lineTo(x+32+h*.22,h*.78);g.lineTo(x+h*.22,h*.78);g.fill()}},[6,1]);
+const pillT=wallT.clone();pillT.repeat.set(1,1);pillT.needsUpdate=true;
+const crateT=tex(64,64,(g,w,h)=>{g.fillStyle='#8a6038';g.fillRect(0,0,w,h);noise(g,w,h,500);g.strokeStyle='#2a1a0c';g.lineWidth=4;g.strokeRect(2,2,w-4,h-4)});
+const fur=c=>tex(128,128,(g,w,h)=>{g.fillStyle=c;g.fillRect(0,0,w,h);for(let i=0;i<2000;i++){g.strokeStyle=Math.random()<.5?'rgba(255,255,255,.14)':'rgba(0,0,0,.22)';g.beginPath();const x=R(0,w),y=R(0,h);g.moveTo(x,y);g.lineTo(x+R(-2,2),y+R(3,7));g.stroke()}});
+// ---------- world ----------
+let boxes=[];const lobbyBoxes=[],mapObjs=[];
+function bx(x,y,z,w,h,d,m,keep,inv){const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);if(inv)o.visible=false;scene.add(o);o.updateMatrixWorld();if(keep)lobbyBoxes.push(new T.Box3().setFromObject(o));else{boxes.push(new T.Box3().setFromObject(o));mapObjs.push(o)}return o}
+const fM=std(floorT),wM=std(wallT),pM=std(pillT),cM=std(crateT),tubeM=new T.MeshBasicMaterial({color:0xdde8ff});
+const MAPS=[{n:'Facility',c:0xffffff,f:0x07080a,L:0xffd9a0,o:[[-6,-6,1.2,1.2,6],[6,-6,1.2,1.2,6],[-6,6,1.2,1.2,6],[6,6,1.2,1.2,6],[-3,3,1.2,1.2,1.2],[4,-2,2,1,.8],[0,-8,3,1,2.2],[-9,-2,1,1,1],[0,0,5,5,.5]]},
+{n:'Slaughterhouse',c:0xd08080,f:0x140404,L:0xff6a50,o:[[-8,-6,10,.6,2],[8,6,10,.6,2],[-8,5,.6,8,2],[8,-5,.6,8,2],[0,0,3,3,3.5],[-12,10,1,1,6],[12,-10,1,1,6],[0,-11,6,.6,2]]},
+{n:'Sewers',c:0x80c0a8,f:0x041008,L:0x70ffd0,o:[[-5,-8,.8,12,3],[5,8,.8,12,3],[0,0,6,.8,2],[-11,6,5,.8,3],[11,-6,5,.8,3],[-12,-12,1.5,1.5,5],[12,12,1.5,1.5,5],[0,-13,4,.8,1.4]]}];
+const MODES=['Slaughter','Twin Terror','Blackout'];
+const hemi=new T.HemisphereLight(0x8899aa,0x221111,.5);scene.add(hemi);
+const lts=[[-9,-9],[9,-9],[-9,9],[9,9]].map(a=>{const l=new T.PointLight(0xffd9a0,.6,20);l.position.set(a[0],5,a[1]);l.userData.b=l.userData.b0=.6;scene.add(l);return l});
+const L1=new T.PointLight(0xff2010,.8,24);L1.position.set(0,5,0);scene.add(L1);
+const fl=new T.SpotLight(0xffffff,0,26,.55,.5,1);cam.add(fl,fl.target);fl.target.position.set(0,0,-1);
+function buildMap(i){mapObjs.forEach(o=>scene.remove(o));mapObjs.length=0;boxes=lobbyBoxes.slice();const M=MAPS[i];
+if(LIB.maps&&LIB.maps[i]){const mp=LIB.maps[i];LIB.maps.forEach((m,j)=>{if(m)m.scene.visible=(j==i)});mapTris=mp.tris;mapCx=mp.cx;mapCz=mp.cz;mapHX=mp.hx;mapHZ=mp.hz;mapNav=mp.nav;
+bx(mapCx,-.5,mapCz,mp.w+4,1,mp.d+4,fM,0,1);bx(mapCx,mp.top+.5,mapCz,mp.w+4,1,mp.d+4,fM,0,1);
+bx(mapCx-mp.w/2-1,3,mapCz,2,9,mp.d+6,wM,0,1);bx(mapCx+mp.w/2+1,3,mapCz,2,9,mp.d+6,wM,0,1);bx(mapCx,3,mapCz-mp.d/2-1,mp.w+6,9,2,wM,0,1);bx(mapCx,3,mapCz+mp.d/2+1,mp.w+6,9,2,wM,0,1);
+lts.forEach(l=>l.color.setHex(M.L));scene.fog.color.setHex(M.f);scene.background.setHex(M.f)}
+else{mapTris=null;mapNav=null;mapCx=mapCz=0;mapHX=mapHZ=15;[fM,wM,pM,cM].forEach(m=>m.color.setHex(M.c));
+bx(0,-.5,0,34,1,34,fM);bx(0,3,-17,36,6,2,wM);bx(0,3,17,36,6,2,wM);bx(-17,3,0,2,6,36,wM);bx(17,3,0,2,6,36,wM);bx(0,6.5,0,36,1,36,fM);
+M.o.forEach(a=>bx(a[0],a[4]/2,a[1],a[2],a[4],a[3],a[4]>3?pM:cM));lts.forEach(l=>{l.color.setHex(M.L);bx(l.position.x,5.85,l.position.z,2.4,.1,.3,tubeM)});
+scene.fog.color.setHex(M.f);scene.background.setHex(M.f)}}
+{const lm=std(wallT,{color:0x9aa0a8});bx(LX,-.5,0,16,1,16,fM,1);bx(LX,3,-8.5,18,6,1,lm,1);bx(LX,3,8.5,18,6,1,lm,1);bx(LX-8.5,3,0,1,6,18,lm,1);bx(LX+8.5,3,0,1,6,18,lm,1);bx(LX,6.5,0,18,1,18,fM,1);const l=new T.PointLight(0xffe0c0,1.1,20);l.position.set(LX,4.5,0);scene.add(l)}
+buildMap(0);
+const pc=document.createElement('canvas');pc.width=1024;pc.height=512;const pg=pc.getContext('2d'),ptex=new T.CanvasTexture(pc);ptex.encoding=T.sRGBEncoding;
+const panel=new T.Mesh(new T.PlaneGeometry(6,3),new T.MeshBasicMaterial({map:ptex}));panel.position.set(LX,2.1,-7.9);scene.add(panel);panel.updateMatrixWorld();
+const sc=document.createElement('canvas');sc.width=512;sc.height=128;const sg=sc.getContext('2d'),st=new T.CanvasTexture(sc);st.encoding=T.sRGBEncoding;
+const sign=new T.Mesh(new T.PlaneGeometry(4,1),new T.MeshBasicMaterial({map:st}));sign.position.set(0,3.6,-15.9);scene.add(sign);
+const cpv=V(),push=V();
+function insidePush(b,p,r){const dx1=p.x-b.min.x,dx2=b.max.x-p.x,dy1=p.y-b.min.y,dy2=b.max.y-p.y,dz1=p.z-b.min.z,dz2=b.max.z-p.z,m=Math.min(dx1,dx2,dy1,dy2,dz1,dz2);
+if(m===dy2)push.y+=dy2+r;else if(m===dx1)push.x-=dx1+r;else if(m===dx2)push.x+=dx2+r;else if(m===dz1)push.z-=dz1+r;else if(m===dz2)push.z+=dz2+r;else push.y-=dy1+r}
+function collide(p,r){push.set(0,0,0);let hit=false;for(const b of boxes){b.clampPoint(p,cpv);const d=p.distanceTo(cpv);if(d<r){hit=true;if(d>1e-4)push.addScaledVector(tmp.copy(p).sub(cpv).normalize(),r-d);else insidePush(b,p,r)}}return hit}
+function closestTri(p,a,b,c,out){cab.subVectors(b,a);cac.subVectors(c,a);cap.subVectors(p,a);const d1=cab.dot(cap),d2=cac.dot(cap);if(d1<=0&&d2<=0){out.copy(a);return}
+cbp.subVectors(p,b);const d3=cab.dot(cbp),d4=cac.dot(cbp);if(d3>=0&&d4<=d3){out.copy(b);return}
+const vc=d1*d4-d3*d2;if(vc<=0&&d1>=0&&d3<=0){out.copy(a).addScaledVector(cab,d1/(d1-d3));return}
+ccp.subVectors(p,c);const d5=cab.dot(ccp),d6=cac.dot(ccp);if(d6>=0&&d5<=d6){out.copy(c);return}
+const vb=d5*d2-d1*d6;if(vb<=0&&d2>=0&&d6<=0){out.copy(a).addScaledVector(cac,d2/(d2-d6));return}
+const va=d3*d6-d5*d4;if(va<=0&&(d4-d3)>=0&&(d5-d6)>=0){out.copy(b).addScaledVector(cq.subVectors(c,b),(d4-d3)/((d4-d3)+(d5-d6)));return}
+const den=1/(va+vb+vc);out.copy(a).addScaledVector(cab,vb*den).addScaledVector(cac,vc*den)}
+let cFloor=false;// set by worldCollide: did any contact have an upward-facing (floor-like) surface?
+function worldCollide(p,r){push.set(0,0,0);cFloor=false;let hit=false;for(const b of boxes){b.clampPoint(p,cpv);const d=p.distanceTo(cpv);if(d<r){hit=true;if(d>1e-4){tmp.copy(p).sub(cpv).normalize();if(tmp.y>.5)cFloor=true;push.addScaledVector(tmp,r-d)}else{const py=push.y;insidePush(b,p,r);if(push.y>py)cFloor=true}}}
+if(mapTris){const T3=mapTris,L=T3.length;for(let i=0;i<L;i+=9){const ax=T3[i],ay=T3[i+1],az=T3[i+2],bx2=T3[i+3],by=T3[i+4],bz=T3[i+5],cx2=T3[i+6],cy=T3[i+7],cz=T3[i+8];
+if(p.x<Math.min(ax,bx2,cx2)-r||p.x>Math.max(ax,bx2,cx2)+r)continue;if(p.z<Math.min(az,bz,cz)-r||p.z>Math.max(az,bz,cz)+r)continue;if(p.y<Math.min(ay,by,cy)-r||p.y>Math.max(ay,by,cy)+r)continue;
+ca.set(ax,ay,az);cb.set(bx2,by,bz);cc.set(cx2,cy,cz);closestTri(p,ca,cb,cc,cq2);const d=p.distanceTo(cq2);if(d<r){hit=true;if(d>1e-4){tmp2.copy(p).sub(cq2).normalize();if(tmp2.y>.5)cFloor=true;push.addScaledVector(tmp2,r-d)}else{push.y+=r;cFloor=true}}}}
+return hit}
+function prepMap(P){if(!P)return null;try{const g=P.json,world=nodeMats(P),cache={},root=new T.Group();let mn=V(1e9,1e9,1e9),mx=V(-1e9,-1e9,-1e9),tris=[];
+(g.nodes||[]).forEach((n,ni)=>{if(n.mesh===undefined)return;const mesh=g.meshes[n.mesh],wm=world[ni],nmat=new T.Matrix3().getNormalMatrix(wm),nm=mesh.name||n.name||'',collider=/^(COLLIDER|COL)[_.]/.test(nm),skipC=/floor|ceiling/i.test(nm);
+for(const prim of mesh.primitives){const pos=readAcc(P,prim.attributes.POSITION),nor=prim.attributes.NORMAL!=null?readAcc(P,prim.attributes.NORMAL):null,uv=prim.attributes.TEXCOORD_0!=null?readAcc(P,prim.attributes.TEXCOORD_0):null,idx=prim.indices!=null?readAcc(P,prim.indices):null,cnt=idx?idx.length:pos.length/3,pA=[],nA=[],uA=[];
+for(let f=0;f<cnt;f++){const vi=idx?idx[f]:f;tmp.set(pos[vi*3],pos[vi*3+1],pos[vi*3+2]).applyMatrix4(wm);pA.push(tmp.x,tmp.y,tmp.z);mn.min(tmp);mx.max(tmp);if(nor){t2.set(nor[vi*3],nor[vi*3+1],nor[vi*3+2]).applyMatrix3(nmat).normalize();nA.push(t2.x,t2.y,t2.z)}if(uv)uA.push(uv[vi*2],uv[vi*2+1]);if(collider&&!skipC)tris.push(tmp.x,tmp.y,tmp.z)}
+const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pA,3));if(nA.length)geo.setAttribute('normal',new T.Float32BufferAttribute(nA,3));else geo.computeVertexNormals();if(uA.length)geo.setAttribute('uv',new T.Float32BufferAttribute(uA,2));const mat=makeMat(P,prim.material,cache);if(skipC){mat.polygonOffset=true;mat.polygonOffsetFactor=1;mat.polygonOffsetUnits=1}const me=new T.Mesh(geo,mat);me.frustumCulled=false;root.add(me)}});
+const sx=mx.x-mn.x,sz=mx.z-mn.z,s=30/Math.max(sx,sz,1);root.scale.setScalar(s);
+const T3=new Float32Array(tris.length);for(let i=0;i<tris.length;i++)T3[i]=tris[i]*s;
+root.visible=false;scene.add(root);
+const r={scene:root,tris:T3,cx:(mn.x+mx.x)/2*s,cz:(mn.z+mx.z)/2*s,hx:Math.max(6,sx*s/2-1),hz:Math.max(6,sz*s/2-1),w:sx*s,d:sz*s,top:mx.y*s};
+r.nav=buildNav(T3,r.cx,r.cz,r.hx,r.hz);return r}catch(e){console.warn('prepMap fail',e);return null}}
+// ---- navigation grid: rasterize wall triangles into blocked cells, inflate by body radius, A* between cells ----
+function buildNav(T3,cx,cz,hx,hz,cell){cell=cell||.6;const W=Math.ceil(hx*2/cell)+2,H=Math.ceil(hz*2/cell)+2,ox=cx-hx-cell,oz=cz-hz-cell,blk=new Uint8Array(W*H);
+const gx=x=>Math.floor((x-ox)/cell),gz=z=>Math.floor((z-oz)/cell),idx=(a,b)=>b*W+a;
+for(let i=0;i<T3.length;i+=9){const ya=T3[i+1],yb=T3[i+4],yc=T3[i+7];if(Math.max(ya,yb,yc)<.25||Math.min(ya,yb,yc)>1.7)continue;// only body-height walls block
+const minx=Math.min(T3[i],T3[i+3],T3[i+6]),maxx=Math.max(T3[i],T3[i+3],T3[i+6]),minz=Math.min(T3[i+2],T3[i+5],T3[i+8]),maxz=Math.max(T3[i+2],T3[i+5],T3[i+8]);
+for(let a=Math.max(0,gx(minx));a<=Math.min(W-1,gx(maxx));a++)for(let b=Math.max(0,gz(minz));b<=Math.min(H-1,gz(maxz));b++)blk[idx(a,b)]=1}
+// inflate by ~one cell so bodies don't clip corners
+const inf=blk.slice();for(let b=0;b<H;b++)for(let a=0;a<W;a++)if(blk[idx(a,b)])for(let db=-1;db<=1;db++)for(let da=-1;da<=1;da++){const na=a+da,nb=b+db;if(na>=0&&na<W&&nb>=0&&nb<H)inf[idx(na,nb)]=1}
+return{W,H,ox,oz,cell,cx,cz,blk:inf,gx,gz,idx,
+blocked(x,z){const a=gx(x),b=gz(z);return a<0||a>=W||b<0||b>=H||inf[idx(a,b)]},
+nearestFree(x,z){let a=Math.max(0,Math.min(W-1,gx(x))),b=Math.max(0,Math.min(H-1,gz(z)));if(!inf[idx(a,b)])return[a,b];for(let r=1;r<12;r++)for(let db=-r;db<=r;db++)for(let da=-r;da<=r;da++){const na=a+da,nb=b+db;if(na>=0&&na<W&&nb>=0&&nb<H&&!inf[idx(na,nb)])return[na,nb]}return[a,b]},
+cellCenter(a,b,o){return o.set(ox+(a+.5)*cell,0,oz+(b+.5)*cell)}}}
+function navPath(nav,sx,sz,tx,tz){if(!nav)return null;const[sa,sb]=nav.nearestFree(sx,sz),[ta,tb]=nav.nearestFree(tx,tz),{W,H,blk,idx}=nav,S=sb*W+sa,Tg=tb*W+ta;
+if(S===Tg)return[];const open=[S],came=new Int32Array(W*H).fill(-1),g=new Float32Array(W*H).fill(1e9);g[S]=0;came[S]=S;const f=new Float32Array(W*H).fill(1e9);f[S]=0;const inO=new Uint8Array(W*H);inO[S]=1;let it=0;
+while(open.length&&it++<6000){let bi=0;for(let i=1;i<open.length;i++)if(f[open[i]]<f[open[bi]])bi=i;const cur=open.splice(bi,1)[0];inO[cur]=0;if(cur===Tg){const path=[];let c=cur;while(c!==S){const b=(c/W)|0,a=c%W;path.push([a,b]);c=came[c]}path.reverse();return path}
+const ca=cur%W,cb=(cur/W)|0;for(let db=-1;db<=1;db++)for(let da=-1;da<=1;da++){if(!da&&!db)continue;const na=ca+da,nb=cb+db;if(na<0||na>=W||nb<0||nb>=H)continue;const ni=nb*W+na;if(blk[ni])continue;if(da&&db&&(blk[cb*W+na]||blk[nb*W+ca]))continue;const ng=g[cur]+(da&&db?1.414:1);if(ng<g[ni]){came[ni]=cur;g[ni]=ng;f[ni]=ng+Math.abs(na-ta)+Math.abs(nb-tb);if(!inO[ni]){inO[ni]=1;open.push(ni)}}}}
+return null}
+// ---------- audio ----------
+let ac,mg,musicGain,sawLoopNode=null,curMusic=null,curMusicName='';
+const sfxBuf={},rawAudio={},AFILES={sawstart:'assets/sawstart.mp3',sawloop:'assets/sawloop.mp3',roundmus:'assets/roundmus.mp3',lobbymus:'assets/lobbymus.mp3',grab:'assets/grab.mp3',roundstart:'assets/roundstart.mp3',win:'assets/win.mp3',vote:'assets/vote.mp3',mstep:'assets/mstep.mp3',sstep:'assets/sstep.mp3'};
+function au(){if(ac)return;ac=new AudioContext();mg=ac.createGain();mg.gain.value=.85;mg.connect(ac.destination);musicGain=ac.createGain();musicGain.gain.value=.4;musicGain.connect(ac.destination);
+for(const k in rawAudio){try{ac.decodeAudioData(rawAudio[k].slice(0),b=>{sfxBuf[k]=b;if((k=='lobbymus'&&phase=='lobby')||(k=='roundmus'&&phase=='round'))setMusic(phase=='round'?'round':'lobby')},()=>{})}catch(e){}}}
+function nz(dur,f,vol){if(!ac)return;const n=ac.createBufferSource(),b=ac.createBuffer(1,ac.sampleRate*dur,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2);n.buffer=b;const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=f;const g=ac.createGain();g.gain.value=vol;n.connect(lp);lp.connect(g);g.connect(mg);n.start()}
+function tone(f0,f1,dur,vol,type){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.type=type||'sine';o.frequency.setValueAtTime(f0,n);o.frequency.exponentialRampToValueAtTime(f1,n+dur);g.gain.setValueAtTime(vol,n);g.gain.exponentialRampToValueAtTime(.001,n+dur);o.connect(g);g.connect(mg);o.start();o.stop(n+dur)}
+function play(name,vol){if(!ac||!sfxBuf[name])return false;const s=ac.createBufferSource();s.buffer=sfxBuf[name];const g=ac.createGain();g.gain.value=vol||1;s.connect(g);g.connect(mg);s.start();return true}
+function setMusic(which){if(!ac)return;const name=which=='round'?'roundmus':'lobbymus';if(curMusicName==name&&curMusic)return;if(curMusic){try{curMusic.stop()}catch(e){}curMusic=null}curMusicName=name;if(!sfxBuf[name])return;const s=ac.createBufferSource();s.buffer=sfxBuf[name];s.loop=true;s.connect(musicGain);s.start();curMusic=s}
+function sawSetLoop(on){if(!ac)return;if(on){if(sawLoopNode||!sfxBuf.sawloop)return;const s=ac.createBufferSource();s.buffer=sfxBuf.sawloop;s.loop=true;const g=ac.createGain();g.gain.value=.6;s.connect(g);g.connect(mg);s.start();sawLoopNode={s}}else if(sawLoopNode){try{sawLoopNode.s.stop()}catch(e){}sawLoopNode=null}}
+const sfx={grab:()=>{if(!play('grab',1))tone(500,300,.3,.15,'sawtooth')},roundstart:()=>play('roundstart',1),win:()=>play('win',1),vote:()=>{if(!play('vote',1))tone(600,900,.1,.2,'square')},step:m=>play(m?'mstep':'sstep',.45),start:()=>{if(!play('sawstart',1))tone(200,120,.25,.3,'sawtooth')},blip:()=>tone(600,900,.1,.2,'square'),beat:()=>{tone(62,38,.2,.8);setTimeout(()=>tone(55,35,.2,.6),170)}};
+// ---------- built-in GLB parser (no external loader; core three only) ----------
+const CTSZ={5120:1,5121:1,5122:2,5123:2,5125:4,5126:4},NCMP={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16};
+function parseGLB(ab){try{const dv=new DataView(ab);if(dv.getUint32(0,true)!==0x46546C67)return null;let off=12,json=null,bin=null;
+while(off<dv.byteLength-7){const len=dv.getUint32(off,true),typ=dv.getUint32(off+4,true),st=off+8;if(typ===0x4E4F534A)json=JSON.parse(new TextDecoder().decode(new Uint8Array(ab,st,len)));else if(typ===0x004E4942)bin=new Uint8Array(ab,st,len);off=st+len+((4-(len%4))%4)}
+if(!json)return null;return{json,bin}}catch(e){console.warn('parseGLB fail',e);return null}}
+function readAcc(P,i){const g=P.json,a=g.accessors[i],bv=g.bufferViews[a.bufferView],cs=CTSZ[a.componentType],nc=NCMP[a.type],base=(bv.byteOffset||0)+(a.byteOffset||0),stride=bv.byteStride||nc*cs,bin=P.bin,bdv=new DataView(bin.buffer,bin.byteOffset,bin.byteLength),out=new Float32Array(a.count*nc);
+for(let e=0;e<a.count;e++){const p=base+e*stride;for(let c=0;c<nc;c++){const o=p+c*cs;let v;switch(a.componentType){case 5126:v=bdv.getFloat32(o,true);break;case 5125:v=bdv.getUint32(o,true);break;case 5123:v=bdv.getUint16(o,true);break;case 5121:v=bin[o];break;case 5122:v=bdv.getInt16(o,true);break;default:v=(bin[o]<<24>>24)}out[e*nc+c]=v}}return out}
+function nodeMats(P){const g=P.json,N=g.nodes||[],world=new Array(N.length),loc=i=>{const n=N[i],m=new T.Matrix4();if(n.matrix)m.fromArray(n.matrix);else{const t=n.translation||[0,0,0],r=n.rotation||[0,0,0,1],s=n.scale||[1,1,1];m.compose(V(t[0],t[1],t[2]),new T.Quaternion(r[0],r[1],r[2],r[3]),V(s[0],s[1],s[2]))}return m};
+const visit=(i,par)=>{const m=par.clone().multiply(loc(i));world[i]=m;(N[i].children||[]).forEach(c=>visit(c,m))};
+const roots=(g.scenes&&g.scenes[g.scene||0]&&g.scenes[g.scene||0].nodes)||N.map((_,i)=>i);roots.forEach(r=>visit(r,new T.Matrix4()));for(let i=0;i<N.length;i++)if(!world[i])world[i]=loc(i);return world}
+function makeTex(P,imgIdx){try{const g=P.json,img=g.images[imgIdx];if(!img||img.bufferView===undefined)return null;const bv=g.bufferViews[img.bufferView],bytes=P.bin.subarray((bv.byteOffset||0),(bv.byteOffset||0)+bv.byteLength),blob=new Blob([bytes],{type:img.mimeType||'image/png'}),url=URL.createObjectURL(blob),im=new Image(),tx=new T.Texture(im);tx.flipY=false;tx.encoding=T.sRGBEncoding;tx.wrapS=tx.wrapT=T.RepeatWrapping;im.onload=()=>{tx.needsUpdate=true};im.src=url;return tx}catch(e){return null}}
+function makeMat(P,matIdx,cache){if(matIdx===undefined||matIdx===null)return new T.MeshStandardMaterial({color:0x8a8a8a,roughness:.9,side:T.DoubleSide});if(cache[matIdx])return cache[matIdx];const g=P.json,m=(g.materials||[])[matIdx]||{},pb=m.pbrMetallicRoughness||{};let map=null;if(pb.baseColorTexture){const t=g.textures[pb.baseColorTexture.index];map=makeTex(P,t.source)}const bc=pb.baseColorFactor||[1,1,1,1],ef=m.emissiveFactor||[0,0,0],es=(m.extensions&&m.extensions.KHR_materials_emissive_strength&&m.extensions.KHR_materials_emissive_strength.emissiveStrength)||1;
+const mat=new T.MeshStandardMaterial({map,color:new T.Color(bc[0],bc[1],bc[2]),emissive:new T.Color(ef[0]*es,ef[1]*es,ef[2]*es),roughness:pb.roughnessFactor!=null?pb.roughnessFactor:.85,metalness:pb.metallicFactor!=null?pb.metallicFactor:0,side:T.DoubleSide,transparent:bc[3]<1,opacity:bc[3]});cache[matIdx]=mat;return mat}
+function primGeo(P,prim){const pos=readAcc(P,prim.attributes.POSITION),nor=prim.attributes.NORMAL!=null?readAcc(P,prim.attributes.NORMAL):null,uv=prim.attributes.TEXCOORD_0!=null?readAcc(P,prim.attributes.TEXCOORD_0):null,idx=prim.indices!=null?readAcc(P,prim.indices):null,g=new T.BufferGeometry();
+g.setAttribute('position',new T.Float32BufferAttribute(pos.slice(),3));if(nor)g.setAttribute('normal',new T.Float32BufferAttribute(nor.slice(),3));if(uv)g.setAttribute('uv',new T.Float32BufferAttribute(uv.slice(),2));if(idx)g.setIndex(Array.from(idx));if(!nor)g.computeVertexNormals();return g}
+const regionOfBone=n=>{if(/^Left(Upper|Lower|Hand|Index|Middle|Thumb|Grip)/.test(n))return'armL';if(/^Right(Upper|Lower|Hand|Index|Middle|Thumb|Grip)/.test(n))return'armR';if(n=='Head')return'head';return'torso'};
+const nameRegion=n=>{if(/Eye|Pupil|Nostril|Mouth|Crown|Nightmare|Pointed|Teeth|^Head/.test(n))return'head';if(/Shoulder/.test(n))return'torso';return null};
+// split a rigged character into severable textured region geometries + joint pivots
+function buildRegions(P,targetH){if(!P)return null;try{const g=P.json,world=nodeMats(P),cache={};const skin=(g.skins||[])[0],jointNames=skin?skin.joints.map(n=>(g.nodes[n]||{}).name||''):[];
+const store={head:{},torso:{},armL:{},armR:{}},sawStore={};let mnb=V(1e9,1e9,1e9),mxb=V(-1e9,-1e9,-1e9),sc=V(),scN=0,smn=V(1e9,1e9,1e9),smx=V(-1e9,-1e9,-1e9);
+const rawBone=nm2=>{const i=(g.nodes||[]).findIndex(nn=>nn.name==nm2);return i<0?null:new T.Vector3().setFromMatrixPosition(world[i])};
+const rH=rawBone('Head'),rL=rawBone('LeftUpperArm'),rR=rawBone('RightUpperArm');
+const nearestArm=p=>{let best='torso',bd=1e9;if(rH){const d=p.distanceTo(rH);if(d<bd){bd=d;best='head'}}if(rL){const d=p.distanceTo(rL);if(d<bd){bd=d;best='armL'}}if(rR){const d=p.distanceTo(rR);if(d<bd){bd=d;best='armR'}}return best};
+const push=(S,mi,x,y,z,nx,ny,nz,u,v)=>{let d=S[mi];if(!d){d=S[mi]={p:[],n:[],u:[]}}d.p.push(x,y,z);d.n.push(nx,ny,nz);d.u.push(u,v)};
+(g.nodes||[]).forEach((n,ni)=>{if(n.mesh===undefined)return;const mesh=g.meshes[n.mesh],wm=world[ni],nmat=new T.Matrix3().getNormalMatrix(wm),skinned=n.skin!==undefined,nm=mesh.name||n.name||'',nodeWP=new T.Vector3().setFromMatrixPosition(wm);const isSaw=/Saw_Blade|Saw_Decorative|Saw_Amber/.test(nm);
+for(const prim of mesh.primitives){const pos=readAcc(P,prim.attributes.POSITION),nor=prim.attributes.NORMAL!=null?readAcc(P,prim.attributes.NORMAL):null,uv=prim.attributes.TEXCOORD_0!=null?readAcc(P,prim.attributes.TEXCOORD_0):null,idx=prim.indices!=null?readAcc(P,prim.indices):null,sk=skinned&&prim.attributes.JOINTS_0!=null,ji=sk?readAcc(P,prim.attributes.JOINTS_0):null,jw=sk?readAcc(P,prim.attributes.WEIGHTS_0):null,mi=prim.material==null?-1:prim.material,cnt=idx?idx.length:pos.length/3;
+const nsReg=nameRegion(nm)||nearestArm(nodeWP);const vreg=vi=>{if(sk){let bi=0,bw=-1;for(let c=0;c<4;c++){const w=jw[vi*4+c];if(w>bw){bw=w;bi=ji[vi*4+c]}}return regionOfBone(jointNames[bi]||'')}return nsReg};
+for(let f=0;f<cnt;f+=3){const A=idx?idx[f]:f,B=idx?idx[f+1]:f+1,C=idx?idx[f+2]:f+2;let rg=vreg(A);const rb=vreg(B),rc=vreg(C);if(rb===rc)rg=rb;
+for(const vi of[A,B,C]){tmp.set(pos[vi*3],pos[vi*3+1],pos[vi*3+2]);if(!sk)tmp.applyMatrix4(wm);let nx=0,ny=1,nz=0;if(nor){t2.set(nor[vi*3],nor[vi*3+1],nor[vi*3+2]);if(!sk)t2.applyMatrix3(nmat);t2.normalize();nx=t2.x;ny=t2.y;nz=t2.z}const U=uv?uv[vi*2]:0,Vv=uv?uv[vi*2+1]:0;mnb.min(tmp);mxb.max(tmp);
+if(isSaw){push(sawStore,mi,tmp.x,tmp.y,tmp.z,nx,ny,nz,U,Vv);sc.add(tmp);scN++;smn.min(tmp);smx.max(tmp)}else push(store[rg],mi,tmp.x,tmp.y,tmp.z,nx,ny,nz,U,Vv)}}
+}});
+const ctr=mnb.clone().add(mxb).multiplyScalar(.5),hgt=mxb.y-mnb.y,s=targetH/(hgt||1);
+const bake=S=>{const out=[];for(const mi in S){const d=S[mi],np=new Float32Array(d.p.length);for(let i=0;i<d.p.length;i+=3){np[i]=(d.p[i]-ctr.x)*s;np[i+1]=(d.p[i+1]-ctr.y)*s;np[i+2]=(d.p[i+2]-ctr.z)*s}const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(np,3));geo.setAttribute('normal',new T.Float32BufferAttribute(new Float32Array(d.n),3));geo.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(d.u),2));out.push({geo,mat:makeMat(P,mi<0?undefined:+mi,cache)})}return out};
+// split the torso at the waist so a body can be torn in half
+let tY0=1e9,tY1=-1e9;for(const mi in store.torso){const p=store.torso[mi].p;for(let i=1;i<p.length;i+=3){if(p[i]<tY0)tY0=p[i];if(p[i]>tY1)tY1=p[i]}}
+const cutRaw=tY0+(tY1-tY0)*.45;store.torsoLow={};
+for(const mi in store.torso){const d=store.torso[mi],up={p:[],n:[],u:[]},lo={p:[],n:[],u:[]};for(let t=0;t<d.p.length;t+=9){const cy=(d.p[t+1]+d.p[t+4]+d.p[t+7])/3,dst=cy<cutRaw?lo:up;for(let v=0;v<3;v++){const o=t+v*3,ui=(t/3+v)*2;dst.p.push(d.p[o],d.p[o+1],d.p[o+2]);dst.n.push(d.n[o],d.n[o+1],d.n[o+2]);dst.u.push(d.u[ui],d.u[ui+1])}}store.torso[mi]=up;if(lo.p.length)store.torsoLow[mi]=lo}
+const reg={head:bake(store.head),torso:bake(store.torso),torsoLow:bake(store.torsoLow),armL:bake(store.armL),armR:bake(store.armR)},saw=bake(sawStore);
+const bonePos=nm2=>{const idx=(g.nodes||[]).findIndex(nn=>nn.name==nm2);if(idx<0)return V();return new T.Vector3().setFromMatrixPosition(world[idx]).sub(ctr).multiplyScalar(s)};
+const joints={head:bonePos('Head'),armL:bonePos('LeftUpperArm'),armR:bonePos('RightUpperArm'),handL:bonePos('LeftHand'),handR:bonePos('RightHand'),waist:V(0,(cutRaw-ctr.y)*s,0)};
+const sawCenter=scN?sc.multiplyScalar(1/scN).sub(ctr).multiplyScalar(s):V(0,0,0);
+const sawSide=scN&&sawCenter.distanceTo(joints.armL)<sawCenter.distanceTo(joints.armR)?'L':'R';
+let sawAxis='x',sawNormal=V(0,0,1);if(scN){const ex=smx.x-smn.x,ey=smx.y-smn.y,ez=smx.z-smn.z;sawAxis=ex<=ey&&ex<=ez?'x':ey<=ez?'y':'z';sawNormal=V(sawAxis=='x'?1:0,sawAxis=='y'?1:0,sawAxis=='z'?1:0)}
+if(!reg.head.length&&!reg.torso.length)throw'empty regions';
+return{reg,joints,saw,sawCenter,sawSide,sawAxis,sawNormal,half:(mxb.y-mnb.y)*s/2}}catch(e){console.warn('buildRegions fail',e);return null}}
+// ---------- monkeys ----------
+const fmFallback=['#4caf3f','#e8892b','#3a7bd5','#d94f7a','#8a5fd1','#e6c229'].map(c=>std(fur(c),{roughness:1,bumpScale:2})),grayM=std(fur('#b9bcc0'),{roughness:1}),eyeW=new T.MeshStandardMaterial({color:0xffffff}),eyeB=new T.MeshStandardMaterial({color:0x111111});
+const monkeys=[];let MONK_GROUND=.55;
+function buildRegion(meshesData){const g=new T.Group();for(const d of meshesData||[]){const m=new T.Mesh(d.geo,d.mat);m.frustumCulled=false;g.add(m)}return g}
+function makeMonkey(x,z){const M=new T.Group(),U=new T.Group(),H=new T.Group(),AL=new T.Group(),AR=new T.Group(),LOW=new T.Group();
+// grab points (local to each part): arms are grabbed by their hands, head by the skull, torso halves at their middle
+let gpL=V(0,-.75,0),gpR=V(0,-.75,0),gpH=V(0,.15,0),gpU=V(0,.2,0),gpLow=V(0,-.15,0),waist=V(0,.05,0);
+if(LIB.monkey){const {reg,joints}=LIB.monkey;
+U.add(buildRegion(reg.torso,1));LOW.add(buildRegion(reg.torsoLow||[],1));
+const hm=buildRegion(reg.head,1);hm.position.copy(joints.head).multiplyScalar(-1);H.position.copy(joints.head);H.add(hm);
+const lm=buildRegion(reg.armL,1);lm.position.copy(joints.armL).multiplyScalar(-1);AL.position.copy(joints.armL);AL.add(lm);
+const rm=buildRegion(reg.armR,1);rm.position.copy(joints.armR).multiplyScalar(-1);AR.position.copy(joints.armR);AR.add(rm);
+if(joints.handL)gpL=joints.handL.clone().sub(joints.armL).multiplyScalar(.9);if(joints.handR)gpR=joints.handR.clone().sub(joints.armR).multiplyScalar(.9);
+gpH=V(0,.12,0);if(joints.waist){waist=joints.waist.clone();gpU=V(0,(joints.armL.y+waist.y)/2,0);gpLow=V(0,waist.y-.15,0)}
+U.add(H,AL,AR);M.add(U,LOW);
+}else{const m=fmFallback[Math.random()*fmFallback.length|0];const low=new T.Mesh(new T.CylinderGeometry(.21,.17,.3,14),m);low.position.y=-.15;LOW.add(low);
+U.add(sph(.3,m,0,.27,0,1,1.05,.72),sph(.2,grayM,0,.25,.13,.9,1.2,.5));H.position.y=.55;H.add(sph(.2,m,0,.17,0,1,.95,.95),sph(.13,grayM,0,.14,.13,1,.9,.55),sph(.05,eyeW,-.07,.2,.17),sph(.05,eyeW,.07,.2,.17),sph(.028,eyeB,-.07,.2,.21),sph(.028,eyeB,.07,.2,.21));
+const buildArm=(grp,s)=>{const c=new T.Mesh(new T.CylinderGeometry(.065,.05,.85,10),m);c.position.y=-.42;grp.add(c,sph(.06,grayM,0,-.86,0));grp.position.set(s*.3,.4,0)};
+buildArm(AL,-1);buildArm(AR,1);U.add(H,AL,AR);M.add(U,LOW);waist=V(0,0,0);gpU=V(0,.27,0);gpLow=V(0,-.15,0)}
+const k={M,U,H,AL,AR,LOW,id:R(0,100),ang:R(0,6.28),dead:false,bleed:0,fall:0,pool:0,held:null,jt:0,side:1,burst:0,killer:null,stretch:0};
+[[H,V(0,1,0),gpH,'head'],[AL,V(-1,0,0),gpL,'arm'],[AR,V(1,0,0),gpR,'arm'],[U,V(0,1,0),gpU,'upper'],[LOW,V(0,-1,0),gpLow,'lower']].forEach(a=>{a[0].userData={k,out:a[1],gp:a[2],kind:a[3],free:false}});
+U.userData.woundAt=waist.clone();
+M.position.set(x,MONK_GROUND,z);M.scale.setScalar(.85);scene.add(M);monkeys.push(k);return k}
+const ppos=V();function playerPos(){cam.getWorldPosition(ppos);ppos.y=rig.position.y;return ppos}// where YOU are (your head), not the play-space centre
+function safeFloor(x,z,away=null,minDist=0){
+ const test=(a,b)=>Math.abs(a-mapCx)<mapHX-0.55&&Math.abs(b-mapCz)<mapHZ-0.55&&(!mapNav||!mapNav.blocked(a,b))&&(!away||Math.hypot(a-away.x,b-away.z)>=minDist)&&![.55,1.05,1.65].some(y=>worldCollide(V(a,y,b),.48));
+ if(test(x,z))return V(x,0,z);
+ if(mapNav){let best=null,bd=Infinity;for(let j=0;j<mapNav.H;j++)for(let i=0;i<mapNav.W;i++){if(mapNav.blk[mapNav.idx(i,j)])continue;const p=mapNav.cellCenter(i,j,V()),d=(p.x-x)**2+(p.z-z)**2;if(d<bd&&test(p.x,p.z)){best=p;bd=d}}if(best)return best;}
+ for(let i=0;i<400;i++){const a=mapCx+R(-mapHX+1,mapHX-1),b=mapCz+R(-mapHZ+1,mapHZ-1);if(test(a,b))return V(a,0,b)}
+ return null;
+}
+function spawnOne(){const hx=Math.min(mapHX-2,13),hz=Math.min(mapHZ-2,13),P=playerPos();let x,z,t=0;do{x=mapCx+R(-hx,hx);z=mapCz+R(-hz,hz);t++;t2.set(x,1.05,z)}while(t<30&&(worldCollide(t2,.7)||Math.hypot(x-P.x,z-P.z)<6));const q=safeFloor(x,z,P,6);if(q)makeMonkey(q.x,q.z)}
+function holdPt(p,out){p.updateWorldMatrix(true,false);return p.localToWorld(p.userData.gp?out.copy(p.userData.gp):out.set(0,0,0))}
+function pick(from,maxd){let best=null,bd=1e9;for(const k of monkeys)if(!k.dead)for(const p of[k.H,k.AL,k.AR,k.U,k.LOW]){if(!p||p.userData.free||(p===k.LOW&&k.U.userData.free&&false))continue;holdPt(p,wp2);const d=wp2.distanceTo(from);if(d<maxd&&d<bd){bd=d;best=p}}return best}
+function tagMonkey(k,me){if(!k||k.dead)return;k.dead=true;k.held=null;k.M.visible=false;kills++;lastS=-1;if(me){cash+=25;SAVE.kills++;myKills++}tone(280,440,.12,.12,'sine')}
+function rip(p,dir,me){if(p&&p.userData)tagMonkey(p.userData.k,me);return null}
+function ripHeld(h,dir){if(h.heldK)tagMonkey(h.heldK,true);h.heldK=null;h.heldPart=null}
+// ---------- monkey AI (run + juke) ----------
+function stepMonkeys(dt,t){const th=[];if(phase=='round'){if(role=='monster')th.push(playerPos());act.forEach(b=>th.push(b.pos))}
+for(const k of monkeys){if(k.dead||k.held)continue;const M=k.M,u1=k.AL.userData,u2=k.AR.userData,off=0;{let dist=99,q=null;for(const p of th){const d=Math.hypot(M.position.x-p.x,M.position.z-p.z);if(d<dist){dist=d;q=p}}
+k.jt-=dt;k.burst-=dt;const GY=MONK_GROUND;let moving=0;
+if(q&&dist<13){// flee: pick a run-to point away from the threat (juking), path around walls to it
+if(k.jt<=0){k.jt=R(.4,.9);k.side=Math.random()<.5?-1:1}
+const ax=Math.atan2(M.position.x-q.x,M.position.z-q.z)+k.side*(dist<4?1.1:.4),fx=M.position.x+Math.sin(ax)*6,fz=M.position.z+Math.cos(ax)*6;
+const sp=4.5*(dist<5?1.25:1)*(off?1.2:1)*(1-k.bleed/12),wy=navStep(M.position,k,fx,fz,sp,dt);M.rotation.y=turnTo(M.rotation.y,wy,dt*8);moving=1}
+else{if(Math.random()<dt*.5){k.wx=mapCx+R(-mapHX+1,mapHX-1);k.wz=mapCz+R(-mapHZ+1,mapHZ-1)}if(k.wx!=null){const wy=navStep(M.position,k,k.wx,k.wz,1.7,dt);M.rotation.y=turnTo(M.rotation.y,wy,dt*5);moving=Math.hypot(M.position.x-k.wx,M.position.z-k.wz)>1?1:0}}
+M.position.y=GY+(moving?Math.abs(Math.sin(t*8+k.id))*.05:Math.sin(t*4+k.id)*.015);
+if(!u1.free)k.AL.rotation.x=Math.sin(t*10+k.id)*.5*(moving?1:.3);if(!u2.free)k.AR.rotation.x=-Math.sin(t*10+k.id)*.5*(moving?1:.3);
+}}}
+// ---------- actors (player + bots) monster models ----------
+function limbSeg(mesh,a,b){mesh.position.addVectors(a,b).multiplyScalar(.5);a4.subVectors(b,a);const len=a4.length()||.001;mesh.scale.set(1,len,1);mesh.quaternion.setFromUnitVectors(UP,a4.multiplyScalar(1/len))}
+function makeProcActor(type){const saw=type=='saw';const mat=new T.MeshStandardMaterial({color:saw?0x1a2a44:0x6a626e,roughness:.85}),cl=new T.MeshStandardMaterial({color:0xcfc7b4,roughness:.5}),eye=new T.MeshStandardMaterial({color:0x200000,emissive:0xff2010,emissiveIntensity:2});
+const root=new T.Group();root.add(sph(.33,mat,0,0,0,1,1.4,.7));
+const head=new T.Group();head.position.set(0,.5,-.02);head.add(sph(.2,mat,0,0,-.04,.9,1,1.15),sph(.03,eye,-.08,.05,-.17),sph(.03,eye,.08,.05,-.17));
+for(let i=0;i<7;i++){const t=new T.Mesh(new T.ConeGeometry(.02,.09,4),cl);t.position.set((i-3)*.04,-.09,-.17);t.rotation.x=PI;head.add(t)}root.add(head);
+function mkArm(sdir){const up=new T.Mesh(new T.CylinderGeometry(.06,.05,1,8),mat),lo=new T.Mesh(new T.CylinderGeometry(.05,.038,1,8),mat),hand=new T.Group();hand.add(sph(.06,mat));for(let i=0;i<4;i++){const c=new T.Mesh(new T.ConeGeometry(.013,.17,5),cl);c.position.set((i-1.5)*.026,0,-.11);c.rotation.x=-PI/2;hand.add(c)}root.add(up,lo,hand);return{up,lo,hand,sdir}}
+const AL=mkArm(-1),AR=mkArm(1);let blade=null;
+if(saw){blade=new T.Group();const d=new T.Mesh(new T.CylinderGeometry(.2,.2,.02,24),new T.MeshStandardMaterial({color:0x9aa4ad,metalness:.5,roughness:.3}));d.rotation.z=PI/2;blade.add(d);for(let i=0;i<16;i++){const an=i/16*6.283,t=new T.Mesh(new T.ConeGeometry(.02,.05,4),d.material);t.position.set(0,Math.sin(an)*.2,Math.cos(an)*.2);t.rotation.x=PI/2-an;blade.add(t)}blade.position.z=-.18;AR.hand.add(blade)}
+scene.add(root);
+return{root,isSaw:saw,poseArms(tgL,tgR){root.updateMatrixWorld();for(const ar of[[AL,tgL],[AR,tgR]]){const arm=ar[0];a1.set(arm.sdir*.28,.12,0);root.worldToLocal(a2.copy(ar[1]));a3.copy(a1).lerp(a2,.5);limbSeg(arm.up,a1,a3);limbSeg(arm.lo,a3,a2);arm.hand.position.copy(a2);arm.hand.quaternion.setFromUnitVectors(UP,a4.copy(a2).sub(a1).normalize())}},spinSaw(amount,dt){if(blade)blade.rotation.z+=amount*55*dt},sawTip(out){if(blade)blade.getWorldPosition(out);else out.copy(root.position)}}}
+const DOWNV=V(0,-1,0);
+const fpMonMat=new T.MeshStandardMaterial({color:0x6a626e,roughness:.85}),fpSawMat=new T.MeshStandardMaterial({color:0x1a2a44,roughness:.85}),fpClawMat=new T.MeshStandardMaterial({color:0xcfc7b4,roughness:.5});
+// One arm: outer (aim/scale) > inner (aligns the mesh's real shoulder->hand direction to -Y) > mesh. Hand ends up at (0,-armLen,0) in outer space.
+function makeArmRig(data,side,kind){const outer=new T.Group(),inner=new T.Group();outer.add(inner);let armLen=.7,saw=null,sawN=V(0,0,1);
+const reg=data&&data.reg['arm'+side],sh=data&&data.joints['arm'+side],hd=data&&data.joints['hand'+side];
+if(reg&&reg.length&&sh&&hd&&hd.distanceTo(sh)>.05){const rest=hd.clone().sub(sh);armLen=rest.length();rest.normalize();inner.quaternion.setFromUnitVectors(rest,DOWNV);
+const mesh=buildRegion(reg,1);mesh.position.copy(sh).multiplyScalar(-1);inner.add(mesh);
+if(kind=='saw'&&data.saw&&data.saw.length&&data.sawSide===side){const piv=new T.Group();piv.position.copy(data.sawCenter).sub(sh);const bl=buildRegion(data.saw);bl.position.copy(data.sawCenter).multiplyScalar(-1);piv.add(bl);inner.add(piv);saw=piv;sawN=data.sawNormal?data.sawNormal.clone():V(0,0,1)}}
+else{const mon=kind!='monkey',mat=mon?(kind=='saw'?fpSawMat:fpMonMat):fmFallback[0];const cyl=new T.Mesh(new T.CylinderGeometry(.055,.045,armLen,8),mat);cyl.position.y=-armLen/2;inner.add(cyl);
+const hand=new T.Group();hand.position.y=-armLen;hand.add(sph(.065,mon?mat:grayM));if(mon)for(let i=0;i<4;i++){const c=new T.Mesh(new T.ConeGeometry(.013,.17,5),fpClawMat);c.position.set((i-1.5)*.026,-.1,0);c.rotation.x=PI;hand.add(c)}inner.add(hand);
+if(kind=='saw'&&side==((data&&data.sawSide)||'R')){const piv=new T.Group(),d=new T.Mesh(new T.CylinderGeometry(.22,.22,.02,28),new T.MeshStandardMaterial({color:0x9aa4ad,metalness:.5,roughness:.3}));piv.add(d);for(let i=0;i<20;i++){const an=i/20*6.283,t=new T.Mesh(new T.ConeGeometry(.022,.06,4),d.material);t.position.set(Math.cos(an)*.22,Math.sin(an)*.22,0);t.rotation.z=an-PI/2;piv.add(t)}piv.rotation.x=PI/2;piv.position.y=-armLen-.12;inner.add(piv);saw=piv;sawN=V(0,1,0)}}
+outer.traverse(o=>{o.frustumCulled=false});return{outer,inner,armLen,saw,sawN}}
+// aim an arm so its hand sits on target (world or parent-local space, as long as both points share it)
+function aimArmHand(arm,shoulder,target,k){a1.copy(target).sub(shoulder);const d=a1.length();if(d<1e-4)return;a1.multiplyScalar(1/d);arm.outer.quaternion.setFromUnitVectors(DOWNV,a1);arm.outer.scale.setScalar(k);arm.outer.position.copy(target).addScaledVector(a1,-arm.armLen*k)}
+// aim an arm anchored at the shoulder (bots: arm stays attached to the body)
+function aimArmShoulder(arm,shoulder,target){a1.copy(target).sub(shoulder);const d=a1.length();if(d<1e-4)return;a1.multiplyScalar(1/d);arm.outer.quaternion.setFromUnitVectors(DOWNV,a1);arm.outer.position.copy(shoulder)}
+function buildRegionActor(data,saw){const root=new T.Group();
+root.add(buildRegion(data.reg.torso,1));if(data.reg.torsoLow)root.add(buildRegion(data.reg.torsoLow,1));
+const headG=buildRegion(data.reg.head,1);headG.position.copy(data.joints.head).multiplyScalar(-1);const headP=new T.Group();headP.position.copy(data.joints.head);headP.add(headG);root.add(headP);
+const kind=saw?'saw':'ripper',aL=makeArmRig(data,'L',kind),aR=makeArmRig(data,'R',kind);root.add(aL.outer,aR.outer);
+const blade=aL.saw||aR.saw,sawN=data.sawNormal?data.sawNormal.clone():V(0,0,1),sawArm=aL.saw?aL:aR,spinQ=new T.Quaternion();
+scene.add(root);root.traverse(o=>{o.frustumCulled=false});
+const armL2=aL,armR2=aR;
+return{root,isSaw:!!blade,foot:data.half||1,armL:armL2,armR:armR2,joints:data.joints,
+poseArms(tgL,tgR){root.updateMatrixWorld();a2.copy(tgL);root.worldToLocal(a2);aimArmShoulder(aL,data.joints.armL,a2);a2.copy(tgR);root.worldToLocal(a2);aimArmShoulder(aR,data.joints.armR,a2)},
+spinSaw(amount,dt){if(blade){spinQ.setFromAxisAngle(sawN,amount*48*dt);blade.quaternion.multiply(spinQ)}},
+sawTip(out){if(blade)blade.getWorldPosition(out);else sawArm.outer.getWorldPosition(out)}}}
+function spawnActorModel(type){const data=type=='saw'?LIB.sawman:LIB.ripper;if(data){try{return buildRegionActor(data,type=='saw')}catch(e){console.warn('region actor fail',e)}}return makeProcActor(type)}
+// ---- shared navigation + grounded locomotion ----
+function turnTo(cur,tgt,maxd){let d=((tgt-cur+PI)%(2*PI)+2*PI)%(2*PI)-PI;if(d>maxd)d=maxd;if(d<-maxd)d=-maxd;return cur+d}
+function navStep(pos,e,tx,tz,sp,dt){let dx,dz;
+if(mapNav){e.pathT=(e.pathT||0)-dt;const far=!e.tgt||Math.hypot(tx-e.tgt.x,tz-e.tgt.z)>2.5;
+if(!e.path||e.pathT<=0||far){e.path=navPath(mapNav,pos.x,pos.z,tx,tz)||[];e.pi=0;e.pathT=.4+Math.random()*.2;e.tgt={x:tx,z:tz}}
+const pts=e.path;while(pts&&e.pi<pts.length){mapNav.cellCenter(pts[e.pi][0],pts[e.pi][1],t3);if(Math.hypot(t3.x-pos.x,t3.z-pos.z)<mapNav.cell)e.pi++;else break}
+if(pts&&e.pi<pts.length){mapNav.cellCenter(pts[e.pi][0],pts[e.pi][1],t3);dx=t3.x-pos.x;dz=t3.z-pos.z}else{dx=tx-pos.x;dz=tz-pos.z}}
+else{dx=tx-pos.x;dz=tz-pos.z}
+const dl=Math.hypot(dx,dz)||1;dx/=dl;dz/=dl;pos.x+=dx*sp*dt;pos.z+=dz*sp*dt;
+t2.set(pos.x,1,pos.z);if(worldCollide(t2,.42)){pos.x+=push.x;pos.z+=push.z}
+pos.x=Math.max(mapCx-mapHX,Math.min(mapCx+mapHX,pos.x));pos.z=Math.max(mapCz-mapHZ,Math.min(mapCz+mapHZ,pos.z));
+return Math.atan2(-dx,-dz)}
+// bots
+function makeBot(){return{type:'ripper',model:null,pos:V(0,1,-12),yaw:0,cd:0,cd2:0,lunge:0,spin:0,hold:null,t:0,id0:R(0,6.28),path:null,pi:0,pathT:0,tgt:null}}
+const bots=[makeBot(),makeBot()];
+function setBotModel(b,type){if(b.model){scene.remove(b.model.root)}b.type=type;b.model=spawnActorModel(type)}
+function showBot(b,on){if(b.model)b.model.root.visible=on}
+const BOB=.055;
+function stepBot(b,dt,t){b.t+=dt;b.cd-=dt;b.cd2-=dt;b.lunge-=dt;const GY=b.model?b.model.foot-.02:1;let best=null,bd=1e9;
+for(const k of monkeys)if(!k.dead&&!k.held){const d=Math.hypot(k.M.position.x-b.pos.x,k.M.position.z-b.pos.z);if(d<bd){bd=d;best=k}}
+if(role=='monkey'&&caught<=0){const P=playerPos(),dp=Math.hypot(P.x-b.pos.x,P.z-b.pos.z);if(dp<bd+3){bd=dp;best='p'}}
+const saw=b.type=='saw';if(saw&&b.model){b.spin=Math.max(0,Math.min(1,b.spin+(best&&bd<4.5?dt/1.2:-dt/.8)));b.model.spinSaw(b.spin,dt)}
+let moving=0;
+if(b.hold){const k=b.hold.k;b.hold.t+=dt;t3.set(-Math.sin(b.yaw),0,-Math.cos(b.yaw));k.M.position.set(b.pos.x+t3.x*.85,GY+.1,b.pos.z+t3.z*.85);k.M.rotation.y=b.yaw;
+for(const sgn of[.6,1.2,1.8])if(b.hold.t>=sgn&&b.hold.t-dt<sgn)ripNextBot(k,V(R(-1,1),1,R(-1,1)));
+if(b.hold.t>2.3||!k.held){k.held=null;b.hold=null}}
+else if(best){const tp=best=='p'?playerPos():best.M.position;
+if(bd>1.35){const sp=4.2*(b.lunge>0?1.5:1),wy=navStep(b.pos,b,tp.x,tp.z,sp,dt);b.yaw=turnTo(b.yaw,wy,dt*7);moving=1;if(bd<4&&b.cd<=0){b.lunge=.4;b.cd=1.5}}
+else{b.yaw=turnTo(b.yaw,Math.atan2(-(tp.x-b.pos.x),-(tp.z-b.pos.z)),dt*10);
+if(best=='p'){caught=1;tone(220,140,.15,.12,'sine')}
+else{tagMonkey(best,false)}}}
+const stepPh=t*7+b.id0;b.pos.y=GY+(moving?Math.abs(Math.sin(stepPh))*BOB:Math.sin(t*2+b.id0)*.012);
+if(b.model){const M=b.model;M.root.position.copy(b.pos);M.root.rotation.y=b.yaw;M.root.rotation.x=moving?.14+Math.sin(stepPh*2)*.03:.05;
+const fwd=t3.set(-Math.sin(b.yaw),0,-Math.cos(b.yaw)),rgt=t4.set(Math.cos(b.yaw),0,-Math.sin(b.yaw));let tgL,tgR;
+if(b.hold||(best&&best!='p'&&bd<2.6)){const tp=b.hold?b.hold.k.M.position:best.M.position;tgL=a1.set(tp.x,GY-.25,tp.z);tgR=bs.set(tp.x,GY-.25,tp.z)}
+else{tgL=a1.copy(b.pos).addScaledVector(fwd,.5+Math.sin(stepPh)*.4*moving).addScaledVector(rgt,-.33);tgL.y=0+Math.max(0,Math.sin(stepPh))*.32*moving;
+tgR=bs.copy(b.pos).addScaledVector(fwd,.5-Math.sin(stepPh)*.4*moving).addScaledVector(rgt,.33);tgR.y=0+Math.max(0,-Math.sin(stepPh))*.32*moving;
+if(moving&&Math.sin(stepPh)*Math.sin(stepPh-7*dt)<0){const P=playerPos();if(Math.hypot(b.pos.x-P.x,b.pos.z-P.z)<9)sfx.step(true)}}
+M.poseArms(tgL,tgR)}}
+function ripNextBot(k,dir){const p=[k.AL,k.AR,k.H,k.U].find(x=>!x.userData.free);if(p)rip(p,dir,false);else{k.held=null}}
+// ---------- lobby UI ----------
+let botV=[],myV={map:-1,mode:-1},votes={map:[0,0,0],mode:[0,0,0]},btns=[];
+const rollBots=()=>{botV=Array.from({length:7},()=>[Math.random()*3|0,Math.random()*3|0])};
+function recount(){votes={map:[0,0,0],mode:[0,0,0]};botV.forEach(b=>{votes.map[b[0]]++;votes.mode[b[1]]++});if(myV.map>=0)votes.map[myV.map]++;if(myV.mode>=0)votes.mode[myV.mode]++}
+const winv=a=>{const m=Math.max(...a),c=a.map((v,i)=>v==m?i:-1).filter(i=>i>=0);return c[Math.random()*c.length|0]};
+function rrect(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function drawPanel(){const g=pg;g.fillStyle='#0a0a0d';g.fillRect(0,0,1024,512);const grd=g.createLinearGradient(0,0,0,512);grd.addColorStop(0,'#16090b');grd.addColorStop(1,'#09090c');g.fillStyle=grd;g.fillRect(0,0,1024,512);btns=[];g.textAlign='left';
+// header
+g.fillStyle='#fff';g.font='italic 900 52px Georgia,serif';g.fillText('GOR',40,66);g.fillStyle='#c4161d';g.fillText('U',140,66);
+g.textAlign='right';g.font='bold 22px ui-monospace,monospace';g.fillStyle='#e8c23a';g.fillText('◈ '+cash,984,44);g.fillStyle='#9a8f8a';g.font='13px ui-monospace,monospace';g.fillText('BLOOD COINS',984,66);
+// timer bar
+g.textAlign='left';g.fillStyle='#9a8f8a';g.font='13px ui-monospace,monospace';g.fillText((msg?msg.toUpperCase():'VOTE A MAP & MODE'),40,96);
+g.fillStyle='#1a1418';rrect(g,40,108,944,8,4);g.fill();g.fillStyle='#c4161d';rrect(g,40,108,944*Math.max(0,Math.min(1,pt/20)),8,4);g.fill();
+g.textAlign='right';g.fillStyle='#fff';g.font='bold 15px ui-monospace,monospace';g.fillText('ROUND IN '+mmss(pt),984,100);g.textAlign='left';
+const colm=(x,title,items)=>{g.fillStyle='#9a8f8a';g.font='bold 15px ui-monospace,monospace';g.fillText(title.toUpperCase(),x+4,160);
+items.forEach((it,i)=>{const y=175+i*96,w=288,h=82;btns.push({x,y,w,h,fn:it.fn});
+g.fillStyle=it.on?'#3a0a0e':'#15131a';rrect(g,x,y,w,h,12);g.fill();g.lineWidth=2.5;g.strokeStyle=it.on?'#c4161d':'#2a2228';rrect(g,x,y,w,h,12);g.stroke();
+if(it.icon){g.fillStyle=it.on?'#c4161d':'#4a4048';g.font='28px Georgia,serif';g.fillText(it.icon,x+16,y+50)}
+g.fillStyle=it.on?'#fff':'#e8e2dc';g.font='bold 26px Georgia,serif';g.fillText(it.t,x+54,y+40);
+g.fillStyle=it.tag=='owned'||it.tag=='selected'?'#49c17a':it.tag&&it.tag[0]=='◈'?'#e8c23a':'#9a8f8a';g.font='17px ui-monospace,monospace';g.fillText(it.s,x+54,y+66);
+if(it.votes!=null){g.fillStyle='#2a2228';rrect(g,x+54,y+58,120,6,3);g.fill();g.fillStyle=it.on?'#c4161d':'#5a4a50';const tot=Math.max(1,it.totv);rrect(g,x+54,y+58,120*it.votes/tot,6,3);g.fill()}})};
+const mapIcons=['▣','✖','≈'],totM=Math.max(1,votes.map.reduce((a,b)=>a+b,0)),totD=Math.max(1,votes.mode.reduce((a,b)=>a+b,0));
+colm(40,'Map',MAPS.map((m,i)=>({t:m.n,s:votes.map[i]+' vote'+(votes.map[i]==1?'':'s'),on:myV.map==i,fn:()=>myV.map=i,icon:mapIcons[i],votes:votes.map[i],totv:totM})));
+colm(368,'Mode',MODES.map((m,i)=>({t:m,s:votes.mode[i]+' vote'+(votes.mode[i]==1?'':'s'),on:myV.mode==i,fn:()=>myV.mode=i,icon:['☠','☠☠','●'][i],votes:votes.mode[i],totv:totD})));
+colm(696,'Monster',[{t:'Ripper',s:'equipped — free',tag:sel=='ripper'?'selected':'',on:sel=='ripper',fn:()=>sel='ripper',icon:'ᛝ'},{t:'Sawman',s:owned.saw?(sel=='saw'?'equipped':'owned — tap'):'◈ '+SAW_COST+' to unlock',tag:owned.saw?(sel=='saw'?'selected':'owned'):'◈',on:sel=='saw',icon:'⊗',fn:()=>{if(owned.saw)sel='saw';else if(cash>=SAW_COST){cash-=SAW_COST;owned.saw=true;sel='saw';save();banner('SAWMAN UNLOCKED','#e8c23a',2)}else banner('NEED '+(SAW_COST-cash)+' MORE ◈','#c4161d',1.6)}}]);ptex.needsUpdate=true}
+const rc=new T.Raycaster();
+function pressPanel(o,d){rc.set(o,d);const h=rc.intersectObject(panel)[0];if(!h)return;const x=h.uv.x*1024,y=(1-h.uv.y)*512;for(const b of btns)if(x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h){b.fn();recount();drawPanel();sfx.vote();break}}
+// ---------- flow ----------
+let bannerT=0;
+function banner(txt,color,dur){const b=$('banner');if(!b)return;b.textContent=txt;b.style.color=color||'#fff';b.style.opacity='1';bannerT=dur||2}
+function mmss(s){s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function hud(){const s=Math.ceil(pt),L=phase=='lobby'?['GORU · LOBBY',(msg?msg+'  ·  ':'')+'next round '+mmss(pt)]:[role=='monster'?'YOU ARE GORU':'RUN — GORU HUNTS',mmss(pt)+'  ·  '+MODES[modeI]+'  ·  '+MAPS[mapI].n];
+sg.fillStyle='#0a0a0c';sg.fillRect(0,0,512,128);sg.fillStyle='#c4161d';sg.font='italic 900 34px Georgia,serif';sg.textAlign='center';sg.fillText(L[0],256,48);sg.fillStyle='#e8e2dc';sg.font='21px Georgia,serif';sg.fillText(L[1],256,90);st.needsUpdate=true;
+const H=$('hud');if(H){H.style.display=(started&&!ren.xr.isPresenting)?'flex':'none';$('hRole').textContent=phase=='lobby'?'LOBBY':(role=='monster'?(sel=='saw'?'SAWMAN':'GORU'):'PREY');$('hTime').textContent=mmss(pt);$('hCoin').textContent=cash;$('hKills').textContent=myKills}}
+function setLook(d){hemi.intensity=d?.04:.5;scene.fog.density=d?.085:.04;fl.intensity=d?2.4:0;lts.forEach(l=>l.userData.b=d?.1:l.userData.b0)}
+function clearAll(){monkeys.forEach(k=>scene.remove(k.M));monkeys.length=0;hands.forEach(h=>{h.heldK=null;h.heldPart=null;h._pg=false});deskK=null}
+// ---------- first-person arms: real rig (GORU_VR_Arms_Rig) with elbows + fingers ----------
+const _sq=new T.Quaternion(),ikA=V(),ikB=V(),ikC=V(),ikD=V(),ikE=V(),ikSh=V(),ikQ=new T.Quaternion(),ikQ2=new T.Quaternion();
+function aimBone(bone,restDir,targetWorld){bone.updateWorldMatrix(true,false);bone.getWorldPosition(ikA);bone.parent.getWorldQuaternion(ikQ);ikB.copy(targetWorld).sub(ikA);if(ikB.lengthSq()<1e-9)return;ikB.normalize().applyQuaternion(ikQ.invert());bone.quaternion.setFromUnitVectors(restDir,ikB)}
+function twoBoneIK(arm,shoulder,target,pole){const L1=arm.len[0],L2=arm.len[1];ikC.copy(target).sub(shoulder);let d=ikC.length();if(d<1e-5)return;ikD.copy(ikC).multiplyScalar(1/d);d=Math.min(d,(L1+L2)*.999);
+const x=(L1*L1-L2*L2+d*d)/(2*d),y=Math.sqrt(Math.max(0,L1*L1-x*x));ikE.copy(pole).addScaledVector(ikD,-pole.dot(ikD));if(ikE.lengthSq()<1e-6)ikE.set(0,-1,0).addScaledVector(ikD,-ikD.y);ikE.normalize();
+const elbow=ikSh.copy(shoulder).addScaledVector(ikD,x).addScaledVector(ikE,y);aimBone(arm.U,arm.restU,elbow);arm.U.updateWorldMatrix(true,true);
+aimBone(arm.L,arm.restL,ikSh.copy(shoulder).addScaledVector(ikD,d))}
+function buildArmsRig(P,target){try{const g=P.json,N=g.nodes;const grp=N.map(n=>{const o=new T.Bone();o.name=n.name;if(n.matrix)new T.Matrix4().fromArray(n.matrix).decompose(o.position,o.quaternion,o.scale);else{if(n.translation)o.position.fromArray(n.translation);if(n.rotation)o.quaternion.fromArray(n.rotation);if(n.scale)o.scale.fromArray(n.scale)}return o});
+N.forEach((n,i)=>(n.children||[]).forEach(c=>grp[i].add(grp[c])));const byName={};N.forEach((n,i)=>byName[n.name]=grp[i]);
+const skin=g.skins[0],ibmA=skin.inverseBindMatrices!=null?readAcc(P,skin.inverseBindMatrices):null,jn=skin.joints.map(j=>N[j].name),ibm=skin.joints.map((_,j)=>ibmA?new T.Matrix4().fromArray(Array.from(ibmA.slice(j*16,j*16+16))):new T.Matrix4());
+const cache={};let armMat=null;
+const skeleton=new T.Skeleton(skin.joints.map(i=>grp[i]),ibm),skinMeshes=[];
+N.forEach((n,ni)=>{if(n.mesh===undefined||n.skin===undefined)return;const mesh=g.meshes[n.mesh];for(const prim of mesh.primitives){
+ const geo=primGeo(P,prim),ji=readAcc(P,prim.attributes.JOINTS_0),jw=readAcc(P,prim.attributes.WEIGHTS_0);
+ geo.setAttribute('skinIndex',new T.Uint16BufferAttribute(Array.from(ji),4));geo.setAttribute('skinWeight',new T.Float32BufferAttribute(jw,4));
+ const mat=makeMat(P,prim.material,cache);mat.roughness=.7;mat.skinning=true;
+ if((g.materials[prim.material]||{}).name==='Fur_Recolorable')armMat=mat;
+ const m=new T.SkinnedMesh(geo,mat);m.bindMode='detached';m.bind(skeleton,new T.Matrix4());m.normalizeSkinWeights();m.frustumCulled=false;m.visible=false;scene.add(m);skinMeshes.push(m);
+}});
+const curl={};g.animations.forEach(an=>an.channels.forEach(ch=>{if(ch.target.path!=='rotation')return;const o=readAcc(P,an.samplers[ch.sampler].output),k=o.length/4-1;curl[N[ch.target.node].name]=new T.Quaternion(o[k*4],o[k*4+1],o[k*4+2],o[k*4+3])}));
+const rest={};N.forEach((n,i)=>rest[n.name]=grp[i].quaternion.clone());
+const mk=S=>{const U=byName[S+'UpperArm'],L=byName[S+'LowerArm'],H=byName[S+'Hand'];if(!U||!L||!H)return null;const L1=L.position.length(),L2=H.position.length(),sc=target/((L1+L2)||1),cont=new T.Group();cont.add(U);U.position.set(0,0,0);cont.scale.setScalar(sc);cont.visible=false;scene.add(cont);
+const finger=byName[S+'GripProximal'];const forward=finger?finger.position.clone().normalize():V(0,-1,0);const handCorr=new T.Quaternion().setFromUnitVectors(forward,V(0,0,-1));return{cont,U,L,H,handCorr,len:[L1*sc,L2*sc],restU:L.position.clone().normalize(),restL:H.position.clone().normalize(),fingers:{index:[S+'IndexProximal',S+'IndexDistal'],grip:[S+'GripProximal',S+'GripDistal'],thumb:[S+'ThumbProximal',S+'ThumbDistal']},ci:{index:0,grip:0,thumb:0},_saw:null}};
+const L=mk('Left'),R=mk('Right');const root=byName.Root;if(root){scene.add(root);root.updateMatrixWorld(true)}return{L,R,byName,rest,curl,mat:armMat,skinMeshes}}catch(e){console.warn('buildArmsRig fail',e);return null}}
+function setCurl(A,names,t){for(const nm of names){const b=A.byName[nm];if(!b)continue;b.quaternion.copy(A.rest[nm]||QI);if(A.curl[nm])b.quaternion.slerp(A.curl[nm],Math.max(0,Math.min(1,t)))}}
+let fpKind_='';
+function fpKind(){return(phase=='round'&&role=='monster')?(sel=='saw'?'saw':'ripper'):'monkey'}
+function ensureFP(){const A=LIB.arms;if(!A)return;const kind=fpKind();if(kind===fpKind_)return;fpKind_=kind;
+if(A.mat)A.mat.color.setHex(kind=='saw'?0x24324e:kind=='ripper'?0x8a8f84:0x4caf3f);
+[A.L,A.R].forEach(a=>{if(a&&a._saw){a.H.remove(a._saw);a._saw=null}});A._sawPiv=null;
+if(kind=='saw'&&LIB.sawman&&LIB.sawman.saw&&LIB.sawman.saw.length){const arm=LIB.sawman.sawSide=='L'?A.L:A.R;if(arm){const piv=new T.Group(),bl=buildRegion(LIB.sawman.saw);bl.position.copy(LIB.sawman.sawCenter).multiplyScalar(-1);piv.add(bl);piv.scale.setScalar(.42);piv.position.set(0,-.02,-.1);arm.H.add(piv);arm._saw=piv;A._sawPiv=piv;A._sawN=LIB.sawman.sawNormal?LIB.sawman.sawNormal.clone():V(0,0,1)}}}
+function setPlayerModel(){ensureFP();if(LIB.arms){[LIB.arms.L,LIB.arms.R].forEach(a=>{if(a)a.cont.visible=true})}}
+function sawHandSide(){return(LIB.sawman&&LIB.sawman.sawSide=='L')?-1:1}
+function startRound(){phase='round';pt=150;msg='';modeI=winv(votes.mode);mapI=winv(votes.map);buildMap(mapI);clearAll();role=Math.random()<.6?'monster':'monkey';caught=0;
+const spawn=safeFloor(mapCx,mapCz+Math.min(mapHZ-2,13));if(!spawn){endRound('No clear spawn found; vote for another map');return}rig.position.copy(spawn);rig.updateMatrixWorld(true);const nm=modeI==1?2:1,nb=nm-(role=='monster'?1:0);act=nb>0?bots.slice(0,nb):[];
+bots.forEach(b=>showBot(b,false));act.forEach((b,i)=>{setBotModel(b,Math.random()<.5?'saw':'ripper');showBot(b,true);const q=safeFloor(mapCx+(i?1:-1)*Math.min(mapHX*.5,8),mapCz-Math.min(mapHZ-2,12),spawn,3);if(q)b.pos.set(q.x,1.45,q.z);else{showBot(b,false);b.skip=true;}if(q)b.skip=false;b.hold=null;b.spin=0});act=act.filter(b=>!b.skip);
+rig.rotation.y=0;yaw=0;pitch=0;vel.set(0,0,0);setLook(modeI==2);setPlayerModel();
+const n=(modeI==2?8:modeI==1?12:10)-(role=='monkey'?1:0);for(let i=0;i<n;i++)spawnOne();sawActive=false;sawPulls=[];spin=0;myKills=0;sawSetLoop(false);setMusic('round');sfx.roundstart();banner(role=='monster'?'YOU ARE GORU':'RUN','#c4161d',2.2);SAVE.rounds++;save();lastS=-1}
+function endRound(m){phase='lobby';pt=20;msg=m;caught=0;save();rollBots();myV={map:-1,mode:-1};recount();rig.position.set(LX,0,5);rig.rotation.y=0;yaw=0;pitch=0;vel.set(0,0,0);act.forEach(b=>showBot(b,false));act=[];role='monster';setLook(false);setPlayerModel();sawActive=false;sawSetLoop(false);setMusic('lobby');drawPanel();lastS=-1}
+function stepFlow(dt){if(caught>0){caught-=dt;if(caught<=0){SAVE.deaths++;banner('CAUGHT','#c4161d',2.4);endRound('You were caught')}return}
+pt-=dt;if(phase=='lobby'){if(pt<=0)startRound()}
+else if(pt<=0){if(role=='monkey'){cash+=40;SAVE.wins++;sfx.win();banner('SURVIVED  +40','#49c17a',2.4)}if(myKills>SAVE.best)SAVE.best=myKills;endRound(role=='monkey'?'You survived! +40 coins':'Time up — prey survived')}
+else if(role=='monster'&&monkeys.length&&monkeys.every(k=>k.dead)){cash+=50;SAVE.wins++;if(myKills>SAVE.best)SAVE.best=myKills;sfx.win();banner('ALL TAGGED  +50','#49c17a',2.4);endRound('All prey tagged! +50 coins')}}
+// ---------- player ----------
+const vel=V(),keys={},hcorr=V(),bodyV=V();let yaw=0,pitch=0,lock=false,lunge=0,grounded=false,sawOn=false,spin=0,sawCd=0,deskK=null,hbT=0,sawPulls=[],sawActive=false,stepT=0;
+const lt=V();
+function sawPull(){}
+const hands=[0,1].map(i=>{const c=ren.xr.getController(i),ln=new T.Line(new T.BufferGeometry().setFromPoints([V(),V(0,0,-6)]),new T.LineBasicMaterial({color:0xc4161d}));c.add(ln);xr0.add(c);
+const gripPose=ren.xr.getControllerGrip(i);xr0.add(gripPose);const h={c,gripPose,ln,side:i?1:-1,prev:null,sm:V(),vel:V(),vp:V(),grip:false,heldK:null,heldPart:null};
+const dn=()=>{if(phase=='lobby'){c.getWorldPosition(wp);c.getWorldQuaternion(qi);pressPanel(wp,dv.set(0,0,-1).applyQuaternion(qi))}h.grip=true},up=()=>h.grip=false;
+['selectstart','squeezestart'].forEach(e=>c.addEventListener(e,dn));['selectend','squeezeend'].forEach(e=>c.addEventListener(e,up));c.addEventListener('connected',e=>{h.side=e.data.handedness=='left'?-1:1;h.gp=e.data.gamepad});return h});
+const POLE=V(0,-1,-.5),tgtV=V();
+function handFor(s){for(const h of hands)if((h.side<0?'L':'R')===s)return h;return hands[s=='L'?0:1]}
+function poseOneArm(A,s,xr){const arm=A[s];if(!arm)return;const sgn=s=='L'?-1:1;
+ikShoulder.copy(hp).addScaledVector(rt,sgn*.18).addScaledVector(fwdV,-.05);ikShoulder.y-=.22;
+if(xr){const h=handFor(s);if(!h.c.visible&&!h.gripPose.visible)return;xr0.localToWorld(tgtV.copy(h.vp))}else{const y=Math.atan2(-fwdV.x,-fwdV.z);tgtV.set(sgn*.3,-.4,-.72-(sgn>0?lunge*.5:0)).applyAxisAngle(UP,y).add(hp)}
+arm.cont.position.copy(ikShoulder);arm.cont.quaternion.identity();arm.cont.updateMatrixWorld(true);
+twoBoneIK(arm,ikShoulder,tgtV,POLE);
+let tr=0,gr=0,th=0;if(xr){const h=handFor(s);(h.gripPose.visible?h.gripPose:h.c).getWorldQuaternion(ikQ2);arm.L.updateWorldMatrix(true,false);arm.L.getWorldQuaternion(ikQ);arm.H.quaternion.copy(ikQ.invert()).multiply(ikQ2).multiply(arm.handCorr);
+const gp=h.gp;if(gp&&gp.buttons){tr=gp.buttons[0]?gp.buttons[0].value:0;gr=gp.buttons[1]?gp.buttons[1].value:0;th=((gp.buttons[4]&&gp.buttons[4].pressed)||(gp.buttons[5]&&gp.buttons[5].pressed)||(gp.buttons[3]&&gp.buttons[3].touched))?1:0}}
+arm.ci.index+=(tr-arm.ci.index)*.45;arm.ci.grip+=(gr-arm.ci.grip)*.45;arm.ci.thumb+=(th-arm.ci.thumb)*.35;
+setCurl(A,arm.fingers.index,arm.ci.index);setCurl(A,arm.fingers.grip,arm.ci.grip);setCurl(A,arm.fingers.thumb,arm.ci.thumb)}
+const ikShoulder=V(),fwdV=V();
+function posePlayerArms(){ensureFP();const A=LIB.arms;if(!A||!A.L||!A.R)return;A.L.cont.visible=true;A.R.cont.visible=true;A.skinMeshes.forEach(m=>m.visible=true);const xr=ren.xr.isPresenting;rig.updateMatrixWorld(true);cam.getWorldPosition(hp);cam.getWorldQuaternion(qi);
+rt.set(1,0,0).applyQuaternion(qi);rt.y=0;if(rt.lengthSq()<1e-6)rt.set(1,0,0);rt.normalize();cam.getWorldDirection(dv);fwdV.set(dv.x,0,dv.z);if(fwdV.lengthSq()<1e-6)fwdV.set(0,0,-1);fwdV.normalize();
+poseOneArm(A,'L',xr);poseOneArm(A,'R',xr)}
+function stepPlayer(dt){const xr=ren.xr.isPresenting;rig.updateMatrixWorld(true);if(caught>0){rig.position.x+=R(-1,1)*.012;posePlayerArms();return}
+let touched=false,gr=false;
+if(xr){rt.set(1,0,0).applyQuaternion(cam.quaternion);rt.y=0;if(rt.lengthSq()<1e-6)rt.set(1,0,0);rt.normalize();hcorr.set(0,0,0);let nT=0,sup=false;
+for(const h of hands){if(!h.c.visible&&!h.gripPose.visible){h.prev=null;continue}bs.copy(cam.position).addScaledVector(rt,h.side*.2);bs.y-=.2;h.vp.copy(h.gripPose.visible?h.gripPose.position:h.c.position).sub(bs).multiplyScalar(REACH).add(bs);
+if(!h.prev){h.prev=h.vp.clone();h.touch=false;continue}
+dv.copy(h.vp).sub(h.prev);h.prev.copy(h.vp);rig.updateMatrixWorld(true);xr0.localToWorld(t2.copy(h.vp));h.vel.copy(dv).multiplyScalar(1/dt).add(vel);
+// Gorilla-style hands: a surface only resists your hand moving INTO it (depenetration), plus grip along floors / walls you press on.
+// Moving a hand away always releases it, brushing a wall never snags you, and two hands average instead of doubling.
+// swept: sample along the hand's travel so a fast swing can't tunnel through a thin wall
+let hit=worldCollide(t2,HAND_R);if(!hit){const sl=dv.length();if(sl>HAND_R){const steps=Math.min(5,Math.ceil(sl/HAND_R));for(let s=1;s<steps&&!hit;s++){t3.copy(t2).addScaledVector(dv,-s/steps);if(worldCollide(t3,HAND_R)){hit=true;t2.copy(t3)}}}}
+if(hit){const pl=push.length(),n=t4.copy(push).multiplyScalar(1/(pl||1)),c=a1.copy(push).multiplyScalar(pl>0?(pl-HAND_R*.02)/pl:0),into=dv.dot(n),floorish=cFloor||n.y>.5,pressing=into<-.002;
+if(h.touch&&(floorish||pressing)){const fn=floorish?UP:n,iF=dv.dot(fn);tmp2.copy(dv).addScaledVector(fn,-iF);c.sub(tmp2)}// grip: on a floor you drag along the ground plane; on a wall you're pressing, along the wall
+hcorr.add(c);nT++;if(floorish||pressing||h.touch&&h.sup)sup=true;h.sup=floorish||pressing;
+if(!h.touch){const imp=Math.min(1,h.vel.length()/4);if(imp>.12&&phase!=='lobby')sfx.step(role=='monster')}// footstep fires the instant a hand lands
+h.touch=true}
+else{h.touch=false;h.sup=false}}
+if(nT){if(nT===2)hcorr.multiplyScalar(.5);rig.position.add(hcorr);bodyV.lerp(a1.copy(hcorr).multiplyScalar(1/dt).clampLength(0,MAX_FLING),.5);if(sup){vel.copy(bodyV);touched=true}}else bodyV.multiplyScalar(.85)}
+else{const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0),sy=Math.sin(yaw),cy=Math.cos(yaw),sp=keys.ShiftLeft?7:5,k=grounded?Math.min(1,12*dt):Math.min(1,2*dt);
+vel.x+=((-sy*f+cy*s)*sp-vel.x)*k;vel.z+=((-cy*f-sy*s)*sp-vel.z)*k;if(keys.Space&&grounded)vel.y=5.5;rig.rotation.y=yaw;cam.rotation.x=pitch;lunge=Math.max(0,lunge-dt*4)}
+if(!touched){vel.y-=9.8*dt;rig.position.addScaledVector(vel,dt)}
+cam.getWorldPosition(hp);t2.set(hp.x,rig.position.y+.15,hp.z);if(worldCollide(t2,PRAD)){rig.position.add(push);if(push.y>.01){gr=true;if(vel.y<0)vel.y=0}}// body collider sits under your HEAD, not at the play-space centre
+cam.getWorldPosition(hp);if(worldCollide(hp,.14))rig.position.add(push);
+if(xr&&gr){const fr=Math.pow(.02,dt);vel.x*=fr;vel.z*=fr}
+grounded=gr;if(rig.position.y<-2)rig.position.y=0;
+// desktop keyboard walking still needs a paced step; VR steps fire per hand-plant above
+if(!xr&&phase=='round'&&grounded){const spd=Math.hypot(vel.x,vel.z);if(spd>1.6){stepT-=dt;if(stepT<=0){sfx.step(role=='monster');stepT=Math.max(.3,.55-spd*.02)}}else stepT=0}
+if(phase=='lobby'){rig.position.x=Math.max(LX-9.5,Math.min(LX+9.5,rig.position.x));rig.position.z=Math.max(-9.5,Math.min(9.5,rig.position.z))}else{rig.position.x=Math.max(mapCx-mapHX-3,Math.min(mapCx+mapHX+3,rig.position.x));rig.position.z=Math.max(mapCz-mapHZ-3,Math.min(mapCz+mapHZ+3,rig.position.z))}
+posePlayerArms();
+if(phase=='round'&&role=='monster')monsterAct(dt,xr);else if(phase=='round'&&role=='monkey')preyAct(dt,xr)}
+// prey can pick up corpses + torn parts to toss around, but can't grab or hurt the living
+function preyAct(dt,xr){}
+function monsterAct(dt,xr){if(!xr)return;for(const h of hands){if(!h.c.visible&&!h.gripPose.visible)continue;h.hw=xr0.localToWorld((h.hw||V()).copy(h.vp));if(h.grip&&!h._pg){const p=pick(h.hw,.55);if(p)tagMonkey(p.userData.k,true)}h._pg=h.grip}}
+// ---------- input ----------
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.repeat)return;if(e.code=='KeyF')sawPull();if(e.code=='KeyE'&&deskK){deskK.held=null;deskK=null}});addEventListener('keyup',e=>{keys[e.code]=false});
+addEventListener('mousemove',e=>{if(lock){yaw-=e.movementX*.0025;pitch=Math.max(-1.4,Math.min(1.4,pitch-e.movementY*.0025))}});
+addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('mousedown',e=>{if(!lock)return;cam.getWorldPosition(hp);cam.getWorldDirection(dv);if(phase=='lobby'){pressPanel(hp,dv);return}if(e.button==2){sawPull();return}if(role!='monster')return;lunge=1;
+const p=pick(hp.clone().addScaledVector(dv,1.5),2.2);if(p)tagMonkey(p.userData.k,true)});
+document.addEventListener('pointerlockchange',()=>{lock=document.pointerLockElement===ren.domElement;$('xh').style.display=lock?'block':'none';if(!lock&&!ren.xr.isPresenting){started=false;$('ui').style.display='flex';$('hud').style.display='none';fillStats()}});
+function fillStats(){const el=$('statRow');if(!el)return;const S=[['best','Best round'],['kills','Total tagged'],['wins','Wins'],['rounds','Rounds']];el.innerHTML=S.map(([k,l])=>'<div class="stat"><div class="n">'+(SAVE[k]||0)+'</div><div class="l">'+l+'</div></div>').join('')}
+fillStats();
+$('go').onclick=()=>{au();started=true;$('ui').style.display='none';$('hud').style.display='flex';try{const p=ren.domElement.requestPointerLock();if(p&&p.catch)p.catch(e=>{$('hint').textContent=e.message;started=false;$('ui').style.display='flex'})}catch(e){started=false;$('ui').style.display='flex';$('hint').textContent=e.message}};
+$('go').disabled=true;$('vr').disabled=true;
+if(navigator.xr)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{if(ok)$('vr').style.display='block';else $('hint').textContent='Immersive VR is not supported by this browser.'}).catch(e=>{$('hint').textContent='VR unavailable: '+e.message});else $('hint').textContent='WebXR is unavailable. Open the site in a supported VR browser over HTTPS.';
+// PWA: service worker + install button
+if('serviceWorker'in navigator){navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>{if(r.scope===new URL('./',location.href).href)r.unregister()})).catch(()=>{})}
+let deferredPrompt=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('install').style.display='inline-block'});
+$('install').onclick=async()=>{if(deferredPrompt){deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('install').style.display='none'}};
+addEventListener('appinstalled',()=>{$('install').style.display='none'});
+if(!isSecureContext)$('hint').textContent='For VR, open this game from an HTTPS website in your headset browser.';
+$('vr').onclick=async()=>{try{au();started=true;const s=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor']});await ren.xr.setSession(s);$('ui').style.display='none'}catch(e){$('vr').textContent='Retry Enter VR';$('hint').textContent=e.message;started=false}};
+ren.xr.addEventListener('sessionstart',()=>{rig.rotation.y=0;cam.rotation.x=0;xr0.position.y=-EYE_DROP;hands.forEach(h=>h.prev=null);vel.set(0,0,0)});
+ren.xr.addEventListener('sessionend',()=>{started=false;xr0.position.y=0;cam.position.set(0,1.6,0);cam.rotation.set(0,0,0);$('ui').style.display='flex';$('hud').style.display='none';if(typeof fillStats=='function')fillStats()});
+addEventListener('resize',()=>{ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()});
+// ---------- boot ----------
+async function fetchGLB(url){try{const r=await fetch(url);if(!r.ok)return null;return parseGLB(await r.arrayBuffer())}catch(e){console.warn('fetch glb fail',url,e);return null}}
+async function boot(){try{
+$('load').textContent='Loading your meshes…';
+Object.entries(AFILES).forEach(([k,u])=>fetch(u).then(r=>r.arrayBuffer()).then(b=>{rawAudio[k]=b}).catch(()=>{}));
+const [mk,rp,sw,mf,msl,mse,aw]=await Promise.all(['monkey','ripper','sawman','map_facility','map_slaughter','map_sewers','arms'].map(k=>fetchGLB('assets/'+k+'.wasm')));
+if(mk)LIB.monkey=buildRegions(mk,1.3);if(LIB.monkey)MONK_GROUND=LIB.monkey.half*.85;
+if(rp)LIB.ripper=buildRegions(rp,2.0);
+if(sw)LIB.sawman=buildRegions(sw,2.0);
+if(aw)LIB.arms=buildArmsRig(aw,.82);
+LIB.bonePieces=null;
+LIB.maps=[prepMap(mf),prepMap(msl),prepMap(mse)];
+LIB.ready=true;
+const okMaps=(LIB.maps||[]).filter(Boolean).length;
+$('load').textContent=['Monkey: '+(LIB.monkey?'OK':'fallback'),'Ripper: '+(LIB.ripper?'OK':'fallback'),'Sawman: '+(LIB.sawman?'OK':'fallback'),'VR arms: '+(LIB.arms?'OK':'failed'),okMaps+'/3 maps'].join(' · ');
+}catch(e){console.warn('boot error',e);LIB.ready=true;$('load').textContent='Loaded with built-in shapes (error: '+e+').'}}
+boot().finally(()=>{ $('go').disabled=false;$('vr').disabled=false; });
+rollBots();recount();endRound('');pt=20;hud();drawPanel();
+const clock=new T.Clock();let tm=0;
+ren.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05);tm+=dt;
+if(started||ren.xr.isPresenting){stepFlow(dt);stepPlayer(dt);act.forEach(b=>stepBot(b,dt,tm));stepMonkeys(dt,tm)}
+
+if(bannerT>0){bannerT-=dt;if(bannerT<=0)$('banner').style.opacity='0'}
+const s=Math.ceil(pt);if(s!=lastS){lastS=s;hud();if(phase=='lobby')drawPanel()}
+hands.forEach(h=>h.ln.visible=phase=='lobby');
+lts.forEach(l=>l.intensity=l.userData.b*(Math.random()<.015?.15:1));L1.intensity=phase=='round'?.5+.4*Math.sin(tm*3):.3;
+if(ac){if(phase=='round'&&role=='monkey'&&act.length){let md=99;{const P=playerPos();act.forEach(b=>md=Math.min(md,Math.hypot(b.pos.x-P.x,b.pos.z-P.z)))}hbT-=dt;if(md<14&&hbT<=0){sfx.beat();hbT=.35+md*.07}}}
+ren.render(scene,cam)});
+</script></body></html>
